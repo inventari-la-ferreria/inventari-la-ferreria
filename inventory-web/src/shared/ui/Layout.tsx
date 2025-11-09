@@ -13,8 +13,6 @@ import {
   Typography,
   useMediaQuery,
   useTheme,
-  Chip,
-  Tooltip,
   Avatar,
   Divider,
   Paper,
@@ -54,17 +52,30 @@ export const Layout = () => {
 
   const menuItems = useMemo(
     () => [
+      // Dashboard principal
       { text: 'Tauler', icon: <Dashboard />, path: '/', roles: ['student', 'teacher', 'admin', 'intern'] },
+      
+      // Sección PCs y su analítica
       { text: 'PCs', icon: <Computer />, path: '/pcs', roles: ['student', 'teacher', 'admin', 'intern'] },
+      { text: 'Analítica PCs', icon: <Analytics />, path: '/analytics', roles: ['admin', 'teacher'] },
+      
+      // Sección Dispositius y sus estadísticas
       { text: 'Dispositius', icon: <Computer />, path: '/assets', roles: ['student', 'teacher', 'admin', 'intern'] },
+      { text: 'Estadístiques Dispositius', icon: <BarChart />, path: '/stats', roles: ['admin', 'teacher'] },
+      
+      // Sección Incidències
       { text: 'Incidències Assets', icon: <BugReport />, path: '/asset-incidents', roles: ['student', 'teacher', 'admin', 'intern'] },
+      { text: 'Totes les Incidències', icon: <BugReport />, path: '/incidents', roles: ['admin', 'teacher'] },
+      
+      // Accesorios
       { text: 'Accessoris', icon: <Build />, path: '/accesorios', roles: ['teacher', 'admin', 'intern'] },
-      { text: 'Estadístiques', icon: <BarChart />, path: '/stats', roles: ['admin', 'teacher'] },
-      { text: 'Analítica', icon: <Analytics />, path: '/analytics', roles: ['admin', 'teacher'] },
+      
+      // Sección Administración
       { text: 'Administració', icon: <AdminPanelSettings />, path: '/admin', roles: ['admin', 'teacher'] },
       { text: 'Historial Global', icon: <History />, path: '/admin/history', roles: ['admin'] },
       { text: 'Validació Sistema', icon: <CheckCircle />, path: '/checklist', roles: ['admin'] },
-      { text: 'Totes les Incidències', icon: <BugReport />, path: '/incidents', roles: ['admin', 'teacher'] },
+      
+      // Perfil
       { text: 'Perfil', icon: <Person />, path: '/profile', roles: ['student', 'teacher', 'admin', 'intern'] },
     ],
     []
@@ -284,35 +295,6 @@ export const Layout = () => {
           <Box sx={{ flexGrow: 1 }} />
           
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {(import.meta.env.MODE !== 'production' || import.meta.env.VITE_SHOW_DEV_BANNER === '1') && (
-              <Tooltip
-                title="Aplicació en desenvolupament (beta). Algunes funcions poden canviar o comportar-se de forma inesperada. Prem per notificar un error a l'equip tècnic."
-                arrow
-                placement="bottom"
-              >
-                <Chip
-                  component="a"
-                  href={import.meta.env.VITE_BUG_REPORT_URL || 'mailto:asmx24galvear1@inslaferreria.cat?subject=Reporte%20de%20bug'}
-                  target="_blank"
-                  rel="noreferrer"
-                  clickable
-                  icon={<BugReport />}
-                  label="Beta"
-                  size="small"
-                  sx={{
-                    bgcolor: 'error.light',
-                    color: 'error.contrastText',
-                    fontWeight: 600,
-                    fontSize: '0.75rem',
-                    cursor: 'pointer',
-                    transition: 'box-shadow 0.2s ease',
-                    '&:hover': {
-                      boxShadow: 2,
-                    },
-                  }}
-                />
-              </Tooltip>
-            )}
             <ThemeToggleButton />
             <LogoutButton />
           </Box>

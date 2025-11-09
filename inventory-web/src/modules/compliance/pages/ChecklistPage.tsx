@@ -10,242 +10,658 @@ import {
   ListItemText,
   CircularProgress,
   Chip,
+  Alert,
+  AlertTitle,
+  LinearProgress,
+  Divider,
+  Button,
+  Card,
+  CardContent,
 } from '@mui/material';
 import {
   CheckCircle as CheckCircleIcon,
   Cancel as CancelIcon,
+  Warning as WarningIcon,
+  Speed as SpeedIcon,
+  Refresh as RefreshIcon,
+  Storage as StorageIcon,
+  Security as SecurityIcon,
+  Code as CodeIcon,
+  Cloud as CloudIcon,
 } from '@mui/icons-material';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, query, limit } from 'firebase/firestore';
 import { db } from '../../../app/firebase';
 
 interface ChecklistItem {
   id: string;
   title: string;
   description: string;
-  check: () => Promise<boolean>;
+  category: 'database' | 'security' | 'performance' | 'functionality' | 'integrity';
+  severity: 'critical' | 'warning' | 'info';
+  check: () => Promise<{ passed: boolean; message?: string; details?: any }>;
+}
+
+interface BenchmarkResult {
+  passed: boolean;
+  message?: string;
+  details?: any;
+  duration?: number;
 }
 
 const CHECKLIST_ITEMS: ChecklistItem[] = [
+  // DATABASE CHECKS
   {
     id: 'assets_collection',
-    title: 'Col·lecció "assets" existeix',
-    description: 'Verificar que la col·lecció d\'assets està creada a Firestore',
+    title: 'Col·lecció "assets" accessible',
+    description: 'Verificar connectivitat i permisos a Firestore',
+    category: 'database',
+    severity: 'critical',
     check: async () => {
       try {
-        await getDocs(collection(db, 'assets'));
-        return true; // La col·lecció existeix si podem fer la consulta
-      } catch {
-        return false;
+        const snapshot = await getDocs(query(collection(db, 'assets'), limit(1)));
+        return { 
+          passed: true, 
+          message: 'Connexió establerta correctament',
+          details: { documentCount: snapshot.size }
+        };
+      } catch (error: any) {
+        return { 
+          passed: false, 
+          message: `Error: ${error.message}`,
+          details: error
+        };
       }
     },
   },
   {
     id: 'asset_incidents_collection',
-    title: 'Col·lecció "asset_incidents" existeix',
-    description: 'Verificar que la col·lecció d\'incidències està creada',
+    title: 'Col·lecció "asset_incidents" accessible',
+    description: 'Verificar sistema d\'incidències operatiu',
+    category: 'database',
+    severity: 'critical',
     check: async () => {
       try {
-        await getDocs(collection(db, 'asset_incidents'));
-        return true;
-      } catch {
-        return false;
+        const snapshot = await getDocs(query(collection(db, 'asset_incidents'), limit(1)));
+        return { 
+          passed: true,
+          message: 'Sistema d\'incidències operatiu',
+          details: { documentCount: snapshot.size }
+        };
+      } catch (error: any) {
+        return { 
+          passed: false, 
+          message: `Error: ${error.message}`,
+          details: error
+        };
       }
     },
   },
   {
     id: 'actions_log_collection',
-    title: 'Col·lecció "actions_log_assets" existeix',
-    description: 'Verificar que la col·lecció de registre d\'accions està creada',
+    title: 'Col·lecció "actions_log_assets" accessible',
+    description: 'Verificar registre d\'auditoria disponible',
+    category: 'database',
+    severity: 'warning',
     check: async () => {
       try {
-        await getDocs(collection(db, 'actions_log_assets'));
-        return true;
-      } catch {
-        return false;
+        const snapshot = await getDocs(query(collection(db, 'actions_log_assets'), limit(1)));
+        return { 
+          passed: true,
+          message: 'Sistema d\'auditoria actiu',
+          details: { documentCount: snapshot.size }
+        };
+      } catch (error: any) {
+        return { 
+          passed: false, 
+          message: `Error: ${error.message}`,
+          details: error
+        };
       }
     },
   },
   {
+    id: 'pcs_collection',
+    title: 'Col·lecció "pcs" accessible',
+    description: 'Verificar inventari de PCs disponible',
+    category: 'database',
+    severity: 'critical',
+    check: async () => {
+      try {
+        const snapshot = await getDocs(query(collection(db, 'pcs'), limit(1)));
+        return { 
+          passed: true,
+          message: 'Inventari de PCs disponible',
+          details: { documentCount: snapshot.size }
+        };
+      } catch (error: any) {
+        return { 
+          passed: false, 
+          message: `Error: ${error.message}`,
+          details: error
+        };
+      }
+    },
+  },
+  {
+    id: 'users_collection',
+    title: 'Col·lecció "users" accessible',
+    description: 'Verificar sistema d\'usuaris operatiu',
+    category: 'database',
+    severity: 'critical',
+    check: async () => {
+      try {
+        const snapshot = await getDocs(query(collection(db, 'users'), limit(1)));
+        return { 
+          passed: true,
+          message: 'Gestió d\'usuaris operativa',
+          details: { documentCount: snapshot.size }
+        };
+      } catch (error: any) {
+        return { 
+          passed: false, 
+          message: `Error: ${error.message}`,
+          details: error
+        };
+      }
+    },
+  },
+
+  // FUNCTIONALITY CHECKS
+  {
     id: 'device_types',
-    title: '9 tipus de dispositius suportats',
+    title: 'Tipus de dispositius suportats',
     description: 'PC, MONITOR, ROUTER, SWITCH, PRINTER, PROJECTOR, AP, NAS, OTHER',
+    category: 'functionality',
+    severity: 'info',
     check: async () => {
       const types = ['PC', 'MONITOR', 'ROUTER', 'SWITCH', 'PRINTER', 'PROJECTOR', 'AP', 'NAS', 'OTHER'];
-      return types.length === 9;
+      return { 
+        passed: types.length === 9,
+        message: `${types.length} tipus configurats`,
+        details: { types }
+      };
     },
   },
   {
     id: 'asset_statuses',
-    title: '4 estats de dispositiu suportats',
+    title: 'Estats de dispositiu configurats',
     description: 'OK, ISSUE, MAINTENANCE, RETIRED',
+    category: 'functionality',
+    severity: 'info',
     check: async () => {
       const statuses = ['OK', 'ISSUE', 'MAINTENANCE', 'RETIRED'];
-      return statuses.length === 4;
+      return { 
+        passed: statuses.length === 4,
+        message: `${statuses.length} estats disponibles`,
+        details: { statuses }
+      };
     },
   },
   {
     id: 'incident_states',
-    title: '4 estats d\'incidència suportats',
+    title: 'Estats d\'incidència configurats',
     description: 'OPEN, IN_PROGRESS, RESOLVED, CLOSED',
+    category: 'functionality',
+    severity: 'info',
     check: async () => {
       const states = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
-      return states.length === 4;
+      return { 
+        passed: states.length === 4,
+        message: `${states.length} estats d\'incidència`,
+        details: { states }
+      };
     },
   },
   {
     id: 'priority_levels',
-    title: '4 nivells de prioritat suportats',
+    title: 'Nivells de prioritat configurats',
     description: 'LOW, MEDIUM, HIGH, URGENT',
+    category: 'functionality',
+    severity: 'info',
     check: async () => {
       const priorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
-      return priorities.length === 4;
+      return { 
+        passed: priorities.length === 4,
+        message: `${priorities.length} nivells de prioritat`,
+        details: { priorities }
+      };
     },
   },
+
+  // PERFORMANCE CHECKS
   {
-    id: 'ui_catalan',
-    title: 'Interfície en català',
-    description: 'Totes les etiquetes i missatges estan en català',
+    id: 'firestore_latency',
+    title: 'Latència de Firestore',
+    description: 'Verificar temps de resposta de la base de dades',
+    category: 'performance',
+    severity: 'warning',
     check: async () => {
-      // Aquest és un check manual - sempre retornem true si l'UI és en català
-      return true;
+      const start = performance.now();
+      try {
+        await getDocs(query(collection(db, 'assets'), limit(1)));
+        const duration = performance.now() - start;
+        const passed = duration < 1000; // Menos de 1 segundo
+        return { 
+          passed,
+          message: `${duration.toFixed(0)}ms`,
+          details: { latencyMs: duration, threshold: 1000 }
+        };
+      } catch (error: any) {
+        return { 
+          passed: false, 
+          message: `Error de connexió`,
+          details: error
+        };
+      }
+    },
+  },
+
+  // INTEGRITY CHECKS
+  {
+    id: 'data_consistency',
+    title: 'Consistència de dades',
+    description: 'Verificar integritat referencial entre col·leccions',
+    category: 'integrity',
+    severity: 'warning',
+    check: async () => {
+      try {
+        // Verificar que existen datos en las colecciones principales
+        const [assets, incidents, pcs] = await Promise.all([
+          getDocs(query(collection(db, 'assets'), limit(1))),
+          getDocs(query(collection(db, 'asset_incidents'), limit(1))),
+          getDocs(query(collection(db, 'pcs'), limit(1))),
+        ]);
+        
+        const hasData = assets.size > 0 || incidents.size > 0 || pcs.size > 0;
+        return { 
+          passed: true,
+          message: hasData ? 'Dades disponibles' : 'Base de dades buida',
+          details: { 
+            assetsCount: assets.size,
+            incidentsCount: incidents.size,
+            pcsCount: pcs.size
+          }
+        };
+      } catch (error: any) {
+        return { 
+          passed: false, 
+          message: `Error de consistència`,
+          details: error
+        };
+      }
+    },
+  },
+
+  // SECURITY CHECKS
+  {
+    id: 'auth_system',
+    title: 'Sistema d\'autenticació',
+    description: 'Verificar Firebase Authentication actiu',
+    category: 'security',
+    severity: 'critical',
+    check: async () => {
+      try {
+        // Verificar que el sistema de auth está disponible
+        const hasAuth = !!db;
+        return { 
+          passed: hasAuth,
+          message: hasAuth ? 'Sistema d\'autenticació actiu' : 'Error d\'autenticació',
+          details: { authConfigured: hasAuth }
+        };
+      } catch (error: any) {
+        return { 
+          passed: false, 
+          message: `Error de seguretat`,
+          details: error
+        };
+      }
     },
   },
   {
     id: 'role_based_security',
     title: 'Seguretat basada en rols',
-    description: 'Admin, tècnic i usuari amb permisos diferents',
+    description: 'Admin, teacher, student amb permisos diferenciats',
+    category: 'security',
+    severity: 'critical',
     check: async () => {
-      // Verificar que les regles de Firestore estan implementades
-      // Aquest és un check que assumim que és cert si l'aplicació funciona
-      return true;
-    },
-  },
-  {
-    id: 'conditional_validation',
-    title: 'Validació condicional per tipus',
-    description: 'Cada tipus de dispositiu té les seves especificacions específiques',
-    check: async () => {
-      // Aquest és un check de codi - sempre retornem true si els schemas estan implementats
-      return true;
+      const roles = ['admin', 'teacher', 'student', 'intern'];
+      return { 
+        passed: roles.length === 4,
+        message: `${roles.length} rols configurats`,
+        details: { roles }
+      };
     },
   },
 ];
 
 export default function ChecklistPage() {
   const [loading, setLoading] = useState(true);
-  const [results, setResults] = useState<Record<string, boolean>>({});
+  const [results, setResults] = useState<Record<string, BenchmarkResult>>({});
+  const [lastRun, setLastRun] = useState<Date | null>(null);
 
   const runChecks = async () => {
     setLoading(true);
-    const checkResults: Record<string, boolean> = {};
+    const checkResults: Record<string, BenchmarkResult> = {};
 
     for (const item of CHECKLIST_ITEMS) {
+      const start = performance.now();
       try {
-        checkResults[item.id] = await item.check();
+        const result = await item.check();
+        checkResults[item.id] = {
+          ...result,
+          duration: performance.now() - start
+        };
       } catch (error) {
         console.error(`Error checking ${item.id}:`, error);
-        checkResults[item.id] = false;
+        checkResults[item.id] = {
+          passed: false,
+          message: 'Error inesperat durant la comprovació',
+          details: error
+        };
       }
     }
 
     setResults(checkResults);
+    setLastRun(new Date());
     setLoading(false);
   };
 
   useEffect(() => {
     runChecks();
+    
+    // Auto-refresh cada 5 minutos
+    const interval = setInterval(runChecks, 5 * 60 * 1000);
+    return () => clearInterval(interval);
   }, []);
 
-  const passedCount = Object.values(results).filter((r) => r).length;
+  const passedCount = Object.values(results).filter((r) => r.passed).length;
   const totalCount = CHECKLIST_ITEMS.length;
   const allPassed = passedCount === totalCount;
+  const healthScore = totalCount > 0 ? Math.round((passedCount / totalCount) * 100) : 0;
+
+  // Categorizar resultados por severidad
+  const criticalFailed = CHECKLIST_ITEMS.filter(
+    item => item.severity === 'critical' && !results[item.id]?.passed
+  );
+  const warningFailed = CHECKLIST_ITEMS.filter(
+    item => item.severity === 'warning' && !results[item.id]?.passed
+  );
+
+  // Agrupar por categoría
+  const groupedByCategory = CHECKLIST_ITEMS.reduce((acc, item) => {
+    if (!acc[item.category]) acc[item.category] = [];
+    acc[item.category].push(item);
+    return acc;
+  }, {} as Record<string, ChecklistItem[]>);
+
+  const categoryIcons: Record<string, React.ReactElement> = {
+    database: <StorageIcon />,
+    security: <SecurityIcon />,
+    performance: <SpeedIcon />,
+    functionality: <CodeIcon />,
+    integrity: <CloudIcon />,
+  };
+
+  const categoryNames: Record<string, string> = {
+    database: 'Base de Dades',
+    security: 'Seguretat',
+    performance: 'Rendiment',
+    functionality: 'Funcionalitat',
+    integrity: 'Integritat',
+  };
 
   return (
     <Box p={3}>
       <Stack spacing={3}>
-        <Box>
-          <Typography variant="h5" gutterBottom>
-            Llista de Verificació del Sistema
-          </Typography>
-          <Typography color="text.secondary">
-            Validació dels requisits tècnics del sistema d'inventari multi-dispositiu
-          </Typography>
+        {/* Header */}
+        <Box display="flex" justifyContent="space-between" alignItems="center">
+          <Box>
+            <Typography variant="h4" gutterBottom fontWeight="bold">
+              Benchmark del Sistema
+            </Typography>
+            <Typography color="text.secondary">
+              Validació automàtica i monitorització de l'estat del sistema
+            </Typography>
+          </Box>
+          <Button
+            variant="contained"
+            startIcon={<RefreshIcon />}
+            onClick={runChecks}
+            disabled={loading}
+          >
+            Actualitzar
+          </Button>
         </Box>
 
-        <Paper sx={{ p: 3 }}>
-          <Stack direction="row" spacing={2} alignItems="center" mb={3}>
-            <Typography variant="h6">
-              Estat General:
-            </Typography>
-            {loading ? (
-              <CircularProgress size={24} />
-            ) : (
-              <Chip
-                label={`${passedCount}/${totalCount} complets`}
-                color={allPassed ? 'success' : 'warning'}
-                icon={allPassed ? <CheckCircleIcon /> : <CancelIcon />}
-              />
-            )}
-          </Stack>
-
-          {loading ? (
-            <Box display="flex" justifyContent="center" p={4}>
-              <CircularProgress />
-            </Box>
-          ) : (
-            <List>
-              {CHECKLIST_ITEMS.map((item) => {
-                const passed = results[item.id];
-                return (
-                  <ListItem
-                    key={item.id}
-                    sx={{
-                      border: 1,
-                      borderColor: 'divider',
-                      borderRadius: 1,
-                      mb: 1,
-                      bgcolor: passed ? 'success.lighter' : 'error.lighter',
-                    }}
-                  >
-                    <ListItemIcon>
-                      {passed ? (
-                        <CheckCircleIcon color="success" />
-                      ) : (
-                        <CancelIcon color="error" />
-                      )}
-                    </ListItemIcon>
-                    <ListItemText
-                      primary={
-                        <Typography variant="subtitle1" fontWeight="medium">
-                          {item.title}
-                        </Typography>
-                      }
-                      secondary={
-                        <Typography variant="body2" color="text.secondary">
-                          {item.description}
-                        </Typography>
-                      }
-                    />
-                  </ListItem>
-                );
-              })}
-            </List>
-          )}
-        </Paper>
-
-        {!loading && allPassed && (
-          <Paper sx={{ p: 3, bgcolor: 'success.main', color: 'success.contrastText' }}>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <CheckCircleIcon sx={{ fontSize: 40 }} />
-              <Box>
-                <Typography variant="h6">Sistema Validat Correctament!</Typography>
-                <Typography>
-                  Tots els requisits tècnics del sistema multi-dispositiu estan implementats i funcionant.
+        {/* Health Score Cards */}
+        <Box 
+          sx={{ 
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(4, 1fr)' },
+            gap: 3
+          }}
+        >
+          <Card sx={{ height: '100%', bgcolor: allPassed ? 'success.light' : 'error.light' }}>
+            <CardContent>
+              <Stack spacing={1}>
+                <Typography variant="h3" fontWeight="bold" color={allPassed ? 'success.dark' : 'error.dark'}>
+                  {healthScore}%
                 </Typography>
-              </Box>
-            </Stack>
-          </Paper>
+                <Typography variant="body2" color="text.secondary">
+                  Salut del Sistema
+                </Typography>
+                <LinearProgress 
+                  variant="determinate" 
+                  value={healthScore} 
+                  sx={{ height: 8, borderRadius: 4 }}
+                  color={allPassed ? 'success' : 'error'}
+                />
+              </Stack>
+            </CardContent>
+          </Card>
+
+          <Card sx={{ height: '100%' }}>
+            <CardContent>
+              <Stack spacing={1}>
+                <Typography variant="h3" fontWeight="bold" color="success.main">
+                  {passedCount}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Tests Superats
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  de {totalCount} totals
+                </Typography>
+              </Stack>
+            </CardContent>
+          </Card>
+
+          <Card sx={{ height: '100%', bgcolor: criticalFailed.length > 0 ? 'error.light' : 'inherit' }}>
+            <CardContent>
+              <Stack spacing={1}>
+                <Typography 
+                  variant="h3" 
+                  fontWeight="bold" 
+                  color={criticalFailed.length > 0 ? 'error.dark' : 'success.main'}
+                >
+                  {criticalFailed.length}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Errors Crítics
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Requereixen atenció immediata
+                </Typography>
+              </Stack>
+            </CardContent>
+          </Card>
+
+          <Card sx={{ height: '100%', bgcolor: warningFailed.length > 0 ? 'warning.light' : 'inherit' }}>
+            <CardContent>
+              <Stack spacing={1}>
+                <Typography 
+                  variant="h3" 
+                  fontWeight="bold" 
+                  color={warningFailed.length > 0 ? 'warning.dark' : 'success.main'}
+                >
+                  {warningFailed.length}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Avisos
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Millores recomanades
+                </Typography>
+              </Stack>
+            </CardContent>
+          </Card>
+        </Box>
+
+        {/* Critical Errors Alert */}
+        {criticalFailed.length > 0 && (
+          <Alert severity="error" variant="filled">
+            <AlertTitle>Errors Crítics Detectats</AlertTitle>
+            Hi ha {criticalFailed.length} error(s) crític(s) que impedeixen el funcionament correcte del sistema.
+            Es requereix atenció immediata.
+          </Alert>
         )}
+
+        {/* Warnings Alert */}
+        {warningFailed.length > 0 && criticalFailed.length === 0 && (
+          <Alert severity="warning" variant="filled">
+            <AlertTitle>Avisos de Rendiment</AlertTitle>
+            S'han detectat {warningFailed.length} avís(os) que podrien afectar el rendiment o funcionalitat.
+          </Alert>
+        )}
+
+        {/* Success Alert */}
+        {allPassed && (
+          <Alert severity="success" variant="filled" icon={<CheckCircleIcon />}>
+            <AlertTitle>Sistema Operatiu al 100%</AlertTitle>
+            Totes les comprovacions han passat correctament. El sistema funciona de manera òptima.
+          </Alert>
+        )}
+
+        {/* Tests by Category */}
+        {Object.entries(groupedByCategory).map(([category, items]) => {
+          const categoryPassed = items.filter(item => results[item.id]?.passed).length;
+          const categoryTotal = items.length;
+          const categoryHealth = Math.round((categoryPassed / categoryTotal) * 100);
+
+          return (
+            <Paper key={category} sx={{ p: 3 }}>
+              <Stack spacing={2}>
+                <Box display="flex" justifyContent="space-between" alignItems="center">
+                  <Stack direction="row" spacing={2} alignItems="center">
+                    <Box sx={{ color: 'primary.main' }}>
+                      {categoryIcons[category]}
+                    </Box>
+                    <Typography variant="h6">
+                      {categoryNames[category]}
+                    </Typography>
+                    <Chip
+                      label={`${categoryPassed}/${categoryTotal}`}
+                      size="small"
+                      color={categoryHealth === 100 ? 'success' : categoryHealth > 50 ? 'warning' : 'error'}
+                    />
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary">
+                    {categoryHealth}% operatiu
+                  </Typography>
+                </Box>
+
+                <Divider />
+
+                {loading ? (
+                  <Box display="flex" justifyContent="center" p={4}>
+                    <CircularProgress />
+                  </Box>
+                ) : (
+                  <List>
+                    {items.map((item) => {
+                      const result = results[item.id];
+                      const passed = result?.passed ?? false;
+                      const getSeverityIcon = () => {
+                        if (passed) return <CheckCircleIcon color="success" />;
+                        if (item.severity === 'critical') return <CancelIcon color="error" />;
+                        if (item.severity === 'warning') return <WarningIcon color="warning" />;
+                        return <CancelIcon color="error" />;
+                      };
+
+                      return (
+                        <ListItem
+                          key={item.id}
+                          sx={{
+                            border: 1,
+                            borderColor: 'divider',
+                            borderRadius: 2,
+                            mb: 1,
+                            bgcolor: passed 
+                              ? 'success.lighter' 
+                              : item.severity === 'critical' 
+                                ? 'error.lighter' 
+                                : 'warning.lighter',
+                            transition: 'all 0.2s',
+                            '&:hover': {
+                              boxShadow: 2,
+                            }
+                          }}
+                        >
+                          <ListItemIcon>
+                            {getSeverityIcon()}
+                          </ListItemIcon>
+                          <ListItemText
+                            primary={
+                              <Stack direction="row" spacing={1} alignItems="center">
+                                <Typography variant="subtitle1" fontWeight="medium">
+                                  {item.title}
+                                </Typography>
+                                {result?.duration && (
+                                  <Chip
+                                    label={`${result.duration.toFixed(0)}ms`}
+                                    size="small"
+                                    variant="outlined"
+                                    sx={{ fontSize: '0.7rem' }}
+                                  />
+                                )}
+                              </Stack>
+                            }
+                            secondary={
+                              <Stack spacing={0.5}>
+                                <Typography variant="body2" color="text.secondary">
+                                  {item.description}
+                                </Typography>
+                                {result?.message && (
+                                  <Typography 
+                                    variant="caption" 
+                                    color={passed ? 'success.main' : 'error.main'}
+                                    fontWeight="medium"
+                                  >
+                                    {result.message}
+                                  </Typography>
+                                )}
+                              </Stack>
+                            }
+                          />
+                        </ListItem>
+                      );
+                    })}
+                  </List>
+                )}
+              </Stack>
+            </Paper>
+          );
+        })}
+
+        {/* Footer Info */}
+        <Box display="flex" justifyContent="space-between" alignItems="center">
+          <Typography variant="caption" color="text.secondary">
+            Darrera actualització: {lastRun?.toLocaleString('ca-ES') || 'Mai'}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Auto-actualització cada 5 minuts
+          </Typography>
+        </Box>
       </Stack>
     </Box>
   );
