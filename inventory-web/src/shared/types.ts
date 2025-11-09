@@ -215,6 +215,8 @@ export interface Incident {
   createdBy: string;
   reportedByName?: string;
   reportedByEmail?: string;
+  /** Tècnic assignat a la incidència (nou camp per unificar amb AssetIncidents) */
+  assignedTo?: string;
   createdAt: Date;
   updatedAt: Date;
   resolvedAt?: Date;

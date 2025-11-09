@@ -5,7 +5,6 @@ import {
   QrCode2 as QrIcon,
   Download as DownloadIcon,
   WarningAmber,
-  ReportProblem as ReportProblemIcon,
   Delete as DeleteIcon,
   LinkOff as LinkOffIcon,
 } from '@mui/icons-material';
@@ -36,14 +35,12 @@ import { db } from '../../../app/firebase';
 import { useAuth } from '../../auth/useAuth';
 import { PcFormDialog } from '../components/PcFormDialogClean';
 import { QrViewerDialog } from '../components/QrViewerDialog';
-import IncidentsList from '../components/IncidentsList';
-import IncidentDialog from '../components/IncidentDialog';
+// Reemplaza el sistema anterior de incidencias por el panel unificado estilo Assets
+import PcIncidentsPanel from '../components/PcIncidentsPanel';
 import { UpgradeDialog } from '../components/UpgradeDialog';
 import { ActionHistory } from '../components/ActionHistory';
 import { AssignAccessoryDialog } from '../components/AssignAccessoryDialog';
-import type { Pc, Upgrade, IncidentPriority } from '../../../shared/types';
-import { createIncident, addIncidentAttachment } from '../../../services/incidents';
-import { logAction } from '../../../services/logs';
+import type { Pc, Upgrade } from '../../../shared/types';
 import { getAccessoriesByPc, unassignAccessory } from '../../../services/accessories';
 import { generatePcReport } from '../../../services/pcReport';
 
@@ -114,7 +111,7 @@ const PcDetailPage: React.FC = () => {
   const [tabIndex, setTabIndex] = useState(0);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isQrOpen, setIsQrOpen] = useState(false);
-  const [isIncidentDialogOpen, setIsIncidentDialogOpen] = useState(false);
+  // Eliminado diálogo de incidencias antiguo
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isUpgradeDialogOpen, setIsUpgradeDialogOpen] = useState(false);
   const [isAccessoryDialogOpen, setIsAccessoryDialogOpen] = useState(false);
@@ -260,11 +257,7 @@ const PcDetailPage: React.FC = () => {
               <Button variant="contained" startIcon={<EditIcon />} onClick={() => setIsEditOpen(true)}>
                 Editar equip
               </Button>
-              {(user?.role === 'admin' || user?.role === 'teacher') && (
-                <Button variant="contained" color="warning" startIcon={<ReportProblemIcon />} onClick={() => setIsIncidentDialogOpen(true)}>
-                  Reportar incidència
-                </Button>
-              )}
+              {/* Botón de reportar incidència eliminado: creación se gestiona en el panel de incidències */}
             </>
           )}
           {isAdmin && (
@@ -423,7 +416,7 @@ const PcDetailPage: React.FC = () => {
             </Stack>
           )}
 
-          {tabIndex === 3 && <IncidentsList pcId={pc.id} />}
+          {tabIndex === 3 && <PcIncidentsPanel pcId={pc.id} />}
 
           {tabIndex === 2 && (
             <ActionHistory pcId={pc.id} />
@@ -435,40 +428,7 @@ const PcDetailPage: React.FC = () => {
 
       <QrViewerDialog open={isQrOpen} onClose={() => setIsQrOpen(false)} pcId={pc.id} pcTag={pc.tag} qrPath={pc.qrPath} />
 
-      <IncidentDialog
-        open={isIncidentDialogOpen}
-        onClose={() => setIsIncidentDialogOpen(false)}
-        onSubmit={async (title: string, description: string, priority: IncidentPriority, file?: File) => {
-          const newIncident = await createIncident({
-            pcId: pc.id,
-            title,
-            description,
-            status: 'pending',
-            priority,
-            category: 'other',
-            type: 'error',
-            tags: [],
-            meToo: [],
-            createdBy: user?.uid || 'unknown',
-            reportedByName: user?.displayName,
-            reportedByEmail: user?.email,
-            attachments: [],
-          });
-          if (file) {
-            try {
-              const uploaded = await addIncidentAttachment(newIncident.id, file, pc.id);
-              (newIncident as any).imageUrl = uploaded.fileUrl;
-              (newIncident as any).driveFileId = uploaded.fileId;
-            } catch (uploadError) {
-              console.error('Error en pujar el fitxer:', uploadError);
-            }
-          }
-          // Registre de la creació de la incidència
-          if (user) {
-            await logAction(user, 'INCIDENT_CREATE', `Va crear la incidència "${title}" per al PC ${pc.tag}`, pc.id, pc.tag);
-          }
-        }}
-      />
+      {/* Eliminado IncidentDialog: creación ahora dentro de PcIncidentsPanel */}
 
       <Dialog open={isDeleteDialogOpen} onClose={() => setIsDeleteDialogOpen(false)}>
         <DialogTitle>Eliminar equip</DialogTitle>
