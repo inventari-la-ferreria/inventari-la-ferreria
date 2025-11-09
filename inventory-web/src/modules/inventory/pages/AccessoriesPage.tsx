@@ -137,7 +137,7 @@ export const AccessoriesPage = () => {
     }
   };
 
-  const canManage = user?.role === 'admin' || user?.role === 'teacher';
+  const canManage = user?.role === 'admin' || user?.role === 'teacher' || user?.role === 'intern';
 
   const { data: accessories = [], isLoading, refetch } = useQuery({
     queryKey: ['accessories'],
