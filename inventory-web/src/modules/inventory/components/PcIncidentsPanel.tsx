@@ -26,6 +26,7 @@ import {
   Visibility as VisibilityIcon,
   Assignment as AssignmentIcon,
   CheckCircle as CheckCircleIcon,
+  AttachFile as AttachFileIcon,
 } from '@mui/icons-material';
 import type { Incident, IncidentStatus, IncidentPriority } from '../../../shared/types';
 import { createIncident, getIncidents, resolveIncident, updateIncident, addIncidentComment, toggleMeToo, addIncidentAttachment } from '../../../services/incidents';
@@ -259,6 +260,7 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
                   <TableCell>Prioritat</TableCell>
                   <TableCell>Reportat per</TableCell>
                   <TableCell>Assignat a</TableCell>
+                  <TableCell align="center">Fotos</TableCell>
                   <TableCell>Accions</TableCell>
                 </TableRow>
               </TableHead>
@@ -279,6 +281,17 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
                     </TableCell>
                     <TableCell>{incident.reportedByName || incident.reportedByEmail || userNames[incident.createdBy] || incident.createdBy}</TableCell>
                     <TableCell>{incident.assignedTo ? (userNames[incident.assignedTo] || incident.assignedTo) : '-'}</TableCell>
+                    <TableCell align="center">
+                      {incident.attachments && incident.attachments.length > 0 && (
+                        <Chip
+                          icon={<AttachFileIcon />}
+                          label={incident.attachments.length}
+                          size="small"
+                          color="primary"
+                          variant="outlined"
+                        />
+                      )}
+                    </TableCell>
                     <TableCell>
                       <Stack direction="row" spacing={1}>
                         <IconButton size="small" title="Veure detalls" onClick={() => { setSelectedIncident(incident); setDetailDialogOpen(true); }}>
@@ -383,6 +396,41 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
                 Creada el {format(toDate(selectedIncident.createdAt), "d 'de' MMMM 'de' yyyy", { locale: es })}
               </Typography>
               <Typography>{selectedIncident.description}</Typography>
+
+              {/* Imatges adjuntes */}
+              {selectedIncident.attachments && selectedIncident.attachments.length > 0 && (
+                <Box>
+                  <Typography variant="subtitle2" gutterBottom>Imatges adjuntes</Typography>
+                  <Stack direction="row" spacing={2} flexWrap="wrap">
+                    {selectedIncident.attachments.map((attachment) => (
+                      <Box
+                        key={attachment.id}
+                        component="a"
+                        href={attachment.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        sx={{
+                          display: 'block',
+                          maxWidth: 200,
+                          border: '1px solid',
+                          borderColor: 'divider',
+                          borderRadius: 1,
+                          overflow: 'hidden',
+                          '&:hover': { opacity: 0.8 }
+                        }}
+                      >
+                        <Box
+                          component="img"
+                          src={attachment.fileUrl}
+                          alt={attachment.fileName}
+                          sx={{ width: '100%', height: 'auto', display: 'block' }}
+                        />
+                      </Box>
+                    ))}
+                  </Stack>
+                </Box>
+              )}
+
               {/* Comentaris simples */}
               <Box>
                 <Typography variant="subtitle2" gutterBottom>Afegir comentari</Typography>
