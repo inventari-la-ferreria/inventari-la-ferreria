@@ -36,6 +36,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { toDate } from '../../../utils/dates';
 import { useGoogleDrive } from '../../../hooks/useGoogleDrive';
+import { logAction } from '../../../services/logs';
 
 // Mapeos para etiquetas y colores (similar a AssetIncidentsPage)
 const STATUS_LABELS: Record<IncidentStatus, string> = {
@@ -166,11 +167,27 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
         try {
           await addIncidentAttachment(createdIncident.id, newIncidentFile, pcId);
           console.log('✅ Foto pujada correctament');
+          
+          // Registrar adjunto en logs
+          await logAction(
+            { uid: user.uid, email: user.email, displayName: user.displayName, role: user.role },
+            'INCIDENT_ATTACHMENT',
+            `Foto adjuntada a incidència: "${newIncident.title}" - ${newIncidentFile.name}`,
+            pcId
+          );
         } catch (uploadError) {
           console.error('❌ Error pujant foto:', uploadError);
           alert('Error al pujar la foto: ' + uploadError);
         }
       }
+
+      // Registrar en logs
+      await logAction(
+        { uid: user.uid, email: user.email, displayName: user.displayName, role: user.role },
+        'INCIDENT_CREATE',
+        `Incidència creada: "${newIncident.title}" amb prioritat ${newIncident.priority}`,
+        pcId
+      );
 
       setCreateDialogOpen(false);
       setNewIncident({ title: '', description: '', priority: 'medium' });
@@ -186,6 +203,15 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
     if (!selectedIncident || !user) return;
     try {
       await updateIncident(pcId, selectedIncident.id, { status: 'in_progress', assignedTo: user.uid });
+      
+      // Registrar en logs
+      await logAction(
+        { uid: user.uid, email: user.email, displayName: user.displayName, role: user.role },
+        'INCIDENT_UPDATE',
+        `Incidència assignada: "${selectedIncident.title}"`,
+        pcId
+      );
+
       setAssignDialogOpen(false);
       setSelectedIncident(null);
       loadIncidents();
@@ -199,6 +225,15 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
     if (!selectedIncident || !user) return;
     try {
       await resolveIncident(pcId, selectedIncident.id, resolutionNotes, user.uid);
+      
+      // Registrar en logs
+      await logAction(
+        { uid: user.uid, email: user.email, displayName: user.displayName, role: user.role },
+        'INCIDENT_RESOLVE',
+        `Incidència resolta: "${selectedIncident.title}" - ${resolutionNotes}`,
+        pcId
+      );
+
       setResolveDialogOpen(false);
       setSelectedIncident(null);
       setResolutionNotes('');
@@ -513,6 +548,15 @@ function AddComment({ pcId, incident, onAdded }: { pcId: string; incident: Incid
       setSending(true);
       await addIncidentComment(pcId, incident.id, text.trim(), { uid: user.uid, displayName: user.displayName || user.email || undefined });
       await toggleMeToo(pcId, incident.id, user.uid); // Marca interés automáticamente
+      
+      // Registrar en logs
+      await logAction(
+        { uid: user.uid, email: user.email, displayName: user.displayName, role: user.role },
+        'INCIDENT_COMMENT',
+        `Comentari afegit a incidència: "${incident.title}"`,
+        pcId
+      );
+
       setText('');
       onAdded();
     } catch (e) {

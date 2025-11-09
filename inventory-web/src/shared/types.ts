@@ -136,16 +136,20 @@ export type ActionType =
   | 'PC_EDIT'          // Editar PC existente
   | 'PC_DELETE'        // Eliminar PC
   | 'INCIDENT_CREATE'   // Crear incidencia
-  | 'INCIDENT_UPDATE'   // Actualitzar incidencia
+  | 'INCIDENT_UPDATE'   // Actualizar incidencia
   | 'INCIDENT_RESOLVE'  // Resolver incidencia
   | 'INCIDENT_DELETE'   // Eliminar incidencia
+  | 'INCIDENT_ASSIGN'   // Asignar incidencia a técnico
+  | 'INCIDENT_COMMENT'  // Agregar comentario a incidencia
+  | 'INCIDENT_ATTACHMENT' // Agregar adjunto a incidencia
   | 'ASSIGNMENT'        // Asignación de PC
   | 'SCAN_VIEW'        // Ver PC por QR
   | 'SCAN_VIEW_IMAGE'  // Ver PC por imagen QR
   | 'QR_FALLBACK'      // Entrada manual de QR
+  | 'CREATE_QR_FALLBACK' // Crear PC sin QR
   | 'QR_GENERATE'      // Generar nuevo QR
   | 'QR_SHARE'         // Compartir QR
-  | 'EXPORT_QR_BULK'   // Exportar QRs en masa;
+  | 'EXPORT_QR_BULK'   // Exportar QRs en masa
   | 'USER_INVITE'      // Invitación de usuario
   | 'USER_REVOKE'      // Revocación de usuario
   | 'ROLE_CHANGE'      // Cambio de rol de usuario
