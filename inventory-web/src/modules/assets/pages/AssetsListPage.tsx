@@ -87,7 +87,7 @@ export default function AssetsListPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState<Asset | undefined>(undefined);
 
-  const canEdit = user?.role === 'admin' || user?.role === 'teacher';
+  const canEdit = user?.role === 'admin' || user?.role === 'teacher' || user?.role === 'intern';
 
   // Carrega els actius
   const loadAssets = async () => {

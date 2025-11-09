@@ -77,7 +77,7 @@ export default function AssetDetailPage() {
   const [logs, setLogs] = useState<any[]>([]);
   const [linkedPc, setLinkedPc] = useState<Pc | null>(null);
 
-  const canEdit = user?.role === 'admin' || user?.role === 'teacher';
+  const canEdit = user?.role === 'admin' || user?.role === 'teacher' || user?.role === 'intern';
   const [isQrDialogOpen, setIsQrDialogOpen] = useState(false);
 
   const loadAsset = async () => {
