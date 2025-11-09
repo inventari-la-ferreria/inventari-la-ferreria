@@ -1,0 +1,18 @@
+{
+  "status": "commited",
+  "type": "frontend",
+  "scope": "codebase",
+  "localEndpoint": "http://localhost:5173",
+  "loginUser": "test@testsprite.com",
+  "loginPassword": "test@testsprite.com",
+  "executionArgs": {
+    "projectName": "Proecto 1 web",
+    "projectPath": "D:\\Insti\\Proyecto\\Proecto 1 web",
+    "testIds": [],
+    "additionalInstruction": "",
+    "envs": {
+      "API_KEY": "sk-user-Y4ELROzX9EeAIYlRQ3aXwAJSjThmeRWZ6h_JL1RCS_UP_YzsBauWlCTBb7H15mcREma9S5WcNJuqr5abCAcGobDhi-dohG6O1rpCZsphLIoezNNwVALCm-qB9uWNvRvkj20"
+    }
+  },
+  "proxy": "http://92dd51eb-8f44-452d-b505-507e9550c56d:OU0OFurwEqDI3ik8xHeus1S72nFiMizj@tun.testsprite.com:8080"
+}

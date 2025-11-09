@@ -1,0 +1,822 @@
+import { useState, useEffect } from 'react';
+import {
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Button,
+  TextField,
+  MenuItem,
+  Grid,
+  Typography,
+  Divider,
+  Box,
+  Chip,
+  FormControlLabel,
+  Checkbox,
+  IconButton,
+} from '@mui/material';
+import { Close as CloseIcon, Add as AddIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import { useForm, Controller, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import type { Asset, DeviceType, AssetStatus } from '../../../shared/types';
+import { AssetSchema } from '../../../schemas/assetSchemas';
+import { createAsset, updateAsset } from '../../../services/assets';
+import { useAuth } from '../../auth/useAuth';
+
+interface AssetFormDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  asset?: Asset | null;
+}
+
+const DEVICE_TYPES: { value: DeviceType; label: string }[] = [
+  { value: 'PC', label: 'PC' },
+  { value: 'MONITOR', label: 'Monitor' },
+  { value: 'ROUTER', label: 'Router' },
+  { value: 'SWITCH', label: 'Switch' },
+  { value: 'PRINTER', label: 'Impressora' },
+  { value: 'PROJECTOR', label: 'Projector' },
+  { value: 'AP', label: 'Punt d\'Accés' },
+  { value: 'NAS', label: 'NAS' },
+  { value: 'OTHER', label: 'Altres' },
+];
+
+const STATUSES: { value: AssetStatus; label: string }[] = [
+  { value: 'OK', label: 'Correcte' },
+  { value: 'ISSUE', label: 'Amb problema' },
+  { value: 'MAINTENANCE', label: 'Manteniment' },
+  { value: 'RETIRED', label: 'Retirat' },
+];
+
+export default function AssetFormDialog({ open, onClose, onSuccess, asset }: AssetFormDialogProps) {
+  const { user } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [deviceType, setDeviceType] = useState<DeviceType>('PC');
+
+  const { control, handleSubmit, watch, reset, formState: { errors } } = useForm({
+    resolver: zodResolver(AssetSchema),
+    defaultValues: asset || {
+      saceId: '',
+      deviceType: 'PC',
+      brand: '',
+      model: '',
+      serialNumber: '',
+      room: '',
+      building: '',
+      status: 'OK',
+      specs: {},
+      network: {},
+    },
+  });
+
+  const watchDeviceType = watch('deviceType');
+
+  useEffect(() => {
+    setDeviceType(watchDeviceType as DeviceType);
+  }, [watchDeviceType]);
+
+  useEffect(() => {
+    if (asset) {
+      reset(asset);
+      setDeviceType(asset.deviceType);
+    }
+  }, [asset, reset]);
+
+  const onSubmit = async (data: any) => {
+    if (!user) return;
+
+    try {
+      setLoading(true);
+
+      if (asset) {
+        // Actualizar
+        await updateAsset(asset.id, data, user.uid);
+      } else {
+        // Crear
+        await createAsset(data, user.uid);
+      }
+
+      onSuccess();
+      onClose();
+      reset();
+    } catch (error) {
+      console.error('Error guardant actiu:', error);
+      alert('Error guardant l\'actiu. Revisa els camps i torna-ho a intentar.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClose = () => {
+    if (!loading) {
+      onClose();
+      reset();
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>
+      <DialogTitle>
+        <Box display="flex" justifyContent="space-between" alignItems="center">
+          <Typography variant="h6">
+            {asset ? 'Editar Dispositiu' : 'Nou Dispositiu'}
+          </Typography>
+          <IconButton onClick={handleClose} disabled={loading}>
+            <CloseIcon />
+          </IconButton>
+        </Box>
+      </DialogTitle>
+
+      <form onSubmit={handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Grid container spacing={2}>
+            {/* Dades bàsiques */}
+            <Grid item xs={12}>
+              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+                Dades Bàsiques
+              </Typography>
+              <Divider sx={{ mb: 2 }} />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="saceId"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="SACE ID *"
+                    fullWidth
+                    error={!!errors.saceId}
+                    helperText={errors.saceId?.message as string}
+                    disabled={!!asset}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="deviceType"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    select
+                    label="Tipus de Dispositiu *"
+                    fullWidth
+                    error={!!errors.deviceType}
+                    helperText={errors.deviceType?.message as string}
+                    disabled={!!asset}
+                  >
+                    {DEVICE_TYPES.map((option) => (
+                      <MenuItem key={option.value} value={option.value}>
+                        {option.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={4}>
+              <Controller
+                name="brand"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Marca"
+                    fullWidth
+                    error={!!errors.brand}
+                    helperText={errors.brand?.message as string}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={4}>
+              <Controller
+                name="model"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Model"
+                    fullWidth
+                    error={!!errors.model}
+                    helperText={errors.model?.message as string}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={4}>
+              <Controller
+                name="serialNumber"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Número de Sèrie"
+                    fullWidth
+                    error={!!errors.serialNumber}
+                    helperText={errors.serialNumber?.message as string}
+                  />
+                )}
+              />
+            </Grid>
+
+            {/* Ubicació */}
+            <Grid item xs={12}>
+              <Typography variant="subtitle1" fontWeight="bold" gutterBottom sx={{ mt: 2 }}>
+                Ubicació
+              </Typography>
+              <Divider sx={{ mb: 2 }} />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="room"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Aula"
+                    fullWidth
+                    error={!!errors.room}
+                    helperText={errors.room?.message as string}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="building"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Edifici"
+                    fullWidth
+                    error={!!errors.building}
+                    helperText={errors.building?.message as string}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="status"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    select
+                    label="Estat *"
+                    fullWidth
+                    error={!!errors.status}
+                    helperText={errors.status?.message as string}
+                  >
+                    {STATUSES.map((option) => (
+                      <MenuItem key={option.value} value={option.value}>
+                        {option.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="owner"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Responsable (UID)"
+                    fullWidth
+                    error={!!errors.owner}
+                    helperText={errors.owner?.message as string}
+                  />
+                )}
+              />
+            </Grid>
+
+            {/* Especificacions condicionals */}
+            <Grid item xs={12}>
+              <Typography variant="subtitle1" fontWeight="bold" gutterBottom sx={{ mt: 2 }}>
+                Especificacions ({DEVICE_TYPES.find(d => d.value === deviceType)?.label})
+              </Typography>
+              <Divider sx={{ mb: 2 }} />
+            </Grid>
+
+            {deviceType === 'PC' && <PcSpecsFields control={control} errors={errors} />}
+            {deviceType === 'MONITOR' && <MonitorSpecsFields control={control} errors={errors} />}
+            {deviceType === 'ROUTER' && <RouterSpecsFields control={control} errors={errors} />}
+            {deviceType === 'SWITCH' && <SwitchSpecsFields control={control} errors={errors} />}
+            {deviceType === 'PRINTER' && <PrinterSpecsFields control={control} errors={errors} />}
+            {deviceType === 'PROJECTOR' && <ProjectorSpecsFields control={control} errors={errors} />}
+            {deviceType === 'AP' && <ApSpecsFields control={control} errors={errors} />}
+            {deviceType === 'NAS' && <NasSpecsFields control={control} errors={errors} />}
+            {deviceType === 'OTHER' && <OtherSpecsFields control={control} errors={errors} />}
+
+            {/* Xarxa */}
+            <Grid item xs={12}>
+              <Typography variant="subtitle1" fontWeight="bold" gutterBottom sx={{ mt: 2 }}>
+                Configuració de Xarxa
+              </Typography>
+              <Divider sx={{ mb: 2 }} />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="network.ip"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Adreça IP"
+                    fullWidth
+                    placeholder="192.168.1.100"
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="network.mac"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Adreça MAC"
+                    fullWidth
+                    placeholder="AA:BB:CC:DD:EE:FF"
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="network.hostname"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Hostname"
+                    fullWidth
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name="network.vlan"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="VLAN"
+                    fullWidth
+                  />
+                )}
+              />
+            </Grid>
+
+            {/* Notes */}
+            <Grid item xs={12}>
+              <Controller
+                name="notes"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Notes"
+                    fullWidth
+                    multiline
+                    rows={3}
+                  />
+                )}
+              />
+            </Grid>
+          </Grid>
+        </DialogContent>
+
+        <DialogActions>
+          <Button onClick={handleClose} disabled={loading}>
+            Cancel·lar
+          </Button>
+          <Button type="submit" variant="contained" disabled={loading}>
+            {loading ? 'Guardant...' : asset ? 'Actualitzar' : 'Crear'}
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+}
+
+// Componentes de especificaciones por tipo de dispositivo
+
+function PcSpecsFields({ control, errors }: any) {
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: 'specs.storage',
+  });
+
+  return (
+    <>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.cpu"
+          control={control}
+          render={({ field }) => (
+            <TextField {...field} label="CPU *" fullWidth error={!!errors.specs?.cpu} />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.ramGB"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="RAM (GB) *"
+              type="number"
+              fullWidth
+              error={!!errors.specs?.ramGB}
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12}>
+        <Box display="flex" alignItems="center" gap={1} mb={1}>
+          <Typography variant="body2">Emmagatzematge *</Typography>
+          <Button size="small" startIcon={<AddIcon />} onClick={() => append('')}>
+            Afegir
+          </Button>
+        </Box>
+        {fields.map((field, index) => (
+          <Box key={field.id} display="flex" gap={1} mb={1}>
+            <Controller
+              name={`specs.storage.${index}`}
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  placeholder="256GB SSD"
+                  fullWidth
+                  size="small"
+                />
+              )}
+            />
+            <IconButton size="small" onClick={() => remove(index)}>
+              <DeleteIcon />
+            </IconButton>
+          </Box>
+        ))}
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.gpu"
+          control={control}
+          render={({ field }) => <TextField {...field} label="GPU" fullWidth />}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.osVersion"
+          control={control}
+          render={({ field }) => <TextField {...field} label="Sistema Operatiu" fullWidth />}
+        />
+      </Grid>
+    </>
+  );
+}
+
+function MonitorSpecsFields({ control, errors }: any) {
+  return (
+    <>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.sizeInches"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Mida (polzades) *"
+              type="number"
+              fullWidth
+              error={!!errors.specs?.sizeInches}
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.resolution"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Resolució *"
+              fullWidth
+              placeholder="1920x1080"
+              error={!!errors.specs?.resolution}
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12}>
+        <Controller
+          name="specs.inputs"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Entrades (separades per comes) *"
+              fullWidth
+              placeholder="HDMI, DisplayPort, VGA"
+              onChange={(e) => field.onChange(e.target.value.split(',').map((s: string) => s.trim()))}
+              value={Array.isArray(field.value) ? field.value.join(', ') : ''}
+            />
+          )}
+        />
+      </Grid>
+    </>
+  );
+}
+
+function RouterSpecsFields({ control, errors }: any) {
+  return (
+    <>
+      <Grid item xs={12} sm={4}>
+        <Controller
+          name="specs.ports"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Ports *"
+              type="number"
+              fullWidth
+              error={!!errors.specs?.ports}
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={4}>
+        <Controller
+          name="specs.vlan"
+          control={control}
+          render={({ field }) => (
+            <FormControlLabel
+              control={<Checkbox {...field} checked={field.value} />}
+              label="Suporta VLAN"
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={4}>
+        <Controller
+          name="specs.managed"
+          control={control}
+          render={({ field }) => (
+            <FormControlLabel
+              control={<Checkbox {...field} checked={field.value} />}
+              label="Gestionable"
+            />
+          )}
+        />
+      </Grid>
+    </>
+  );
+}
+
+function SwitchSpecsFields({ control, errors }: any) {
+  return (
+    <>
+      <Grid item xs={12} sm={3}>
+        <Controller
+          name="specs.ports"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Ports *"
+              type="number"
+              fullWidth
+              error={!!errors.specs?.ports}
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={3}>
+        <Controller
+          name="specs.vlan"
+          control={control}
+          render={({ field }) => (
+            <FormControlLabel
+              control={<Checkbox {...field} checked={field.value} />}
+              label="VLAN"
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={3}>
+        <Controller
+          name="specs.managed"
+          control={control}
+          render={({ field }) => (
+            <FormControlLabel
+              control={<Checkbox {...field} checked={field.value} />}
+              label="Gestionable"
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={3}>
+        <Controller
+          name="specs.poe"
+          control={control}
+          render={({ field }) => (
+            <FormControlLabel
+              control={<Checkbox {...field} checked={field.value} />}
+              label="PoE"
+            />
+          )}
+        />
+      </Grid>
+    </>
+  );
+}
+
+function PrinterSpecsFields({ control, errors }: any) {
+  return (
+    <>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.technology"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Tecnologia *"
+              fullWidth
+              placeholder="Làser, Injecció de tinta..."
+              error={!!errors.specs?.technology}
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.color"
+          control={control}
+          render={({ field }) => (
+            <FormControlLabel
+              control={<Checkbox {...field} checked={field.value} />}
+              label="Suporta Color"
+            />
+          )}
+        />
+      </Grid>
+    </>
+  );
+}
+
+function ProjectorSpecsFields({ control, errors }: any) {
+  return (
+    <>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.brightness"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Lluentor (lúmens) *"
+              type="number"
+              fullWidth
+              error={!!errors.specs?.brightness}
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.resolution"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Resolució *"
+              fullWidth
+              error={!!errors.specs?.resolution}
+            />
+          )}
+        />
+      </Grid>
+    </>
+  );
+}
+
+function ApSpecsFields({ control, errors }: any) {
+  return (
+    <>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.standard"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Estàndard WiFi *"
+              fullWidth
+              placeholder="802.11ax (WiFi 6)"
+              error={!!errors.specs?.standard}
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.poe"
+          control={control}
+          render={({ field }) => (
+            <FormControlLabel
+              control={<Checkbox {...field} checked={field.value} />}
+              label="Requereix PoE"
+            />
+          )}
+        />
+      </Grid>
+    </>
+  );
+}
+
+function NasSpecsFields({ control, errors }: any) {
+  return (
+    <>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.capacityTotalGB"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Capacitat Total (GB) *"
+              type="number"
+              fullWidth
+              error={!!errors.specs?.capacityTotalGB}
+            />
+          )}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <Controller
+          name="specs.raid"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label="Configuració RAID"
+              fullWidth
+              placeholder="RAID1, RAID5..."
+            />
+          )}
+        />
+      </Grid>
+    </>
+  );
+}
+
+function OtherSpecsFields({ control, errors }: any) {
+  return (
+    <Grid item xs={12}>
+      <Controller
+        name="specs.description"
+        control={control}
+        render={({ field }) => (
+          <TextField
+            {...field}
+            label="Descripció *"
+            fullWidth
+            multiline
+            rows={3}
+            error={!!errors.specs?.description}
+          />
+        )}
+      />
+    </Grid>
+  );
+}

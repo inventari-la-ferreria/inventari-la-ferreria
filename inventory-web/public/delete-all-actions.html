@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Esborrar Logs d'Acció</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #c62828;
+      margin-bottom: 20px;
+    }
+    .warning {
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      padding: 15px;
+      border-radius: 4px;
+      margin: 20px 0;
+      color: #856404;
+    }
+    button {
+      background: #c62828;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin: 10px 5px;
+    }
+    button:hover {
+      background: #b71c1c;
+    }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    button.secondary {
+      background: #757575;
+    }
+    button.secondary:hover {
+      background: #616161;
+    }
+    #log {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f9f9f9;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .success { color: #2e7d32; }
+    .error { color: #c62828; }
+    .info { color: #0277bd; }
+    .warning { color: #f57c00; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🗑️ Esborrar Tots els Logs d'Acció</h1>
+    
+    <div class="warning">
+      <strong>⚠️ ADVERTÈNCIA:</strong> Aquesta acció esborrarà TOTS els registres d'acció de la base de dades.
+      Aquesta operació NO es pot desfer. Assegura't que realment vols fer això!
+    </div>
+    
+    <p>Nombre total de documents a esborrar: <strong id="count">Calculant...</strong></p>
+    
+    <button id="startBtn" onclick="deleteAllActions()" disabled>Esborrar Tot</button>
+    <button class="secondary" onclick="location.reload()">Cancel·lar</button>
+    <button class="secondary" onclick="clearLog()">Netejar Log</button>
+    
+    <div id="log"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { getFirestore, collection, getDocs, writeBatch, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+    // Configuració de Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyDKq9iDwVu1YZsAL0bVXhABa3pBZz4nM0w",
+      authDomain: "laferreria-inventari.firebaseapp.com",
+      projectId: "laferreria-inventari",
+      storageBucket: "laferreria-inventari.firebasestorage.app",
+      messagingSenderId: "775085645359",
+      appId: "1:775085645359:web:5a2d5b29e45ef34f4a5e38",
+      measurementId: "G-P0B7ZQBXZB"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    function log(message, type = 'info') {
+      const logDiv = document.getElementById('log');
+      const line = document.createElement('div');
+      line.className = type;
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logDiv.appendChild(line);
+      logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    window.clearLog = function() {
+      document.getElementById('log').innerHTML = '';
+    }
+
+    // Comptar documents al carregar la pàgina
+    async function countDocuments() {
+      try {
+        const actionsRef = collection(db, 'actions');
+        const snapshot = await getDocs(actionsRef);
+        document.getElementById('count').textContent = snapshot.size;
+        document.getElementById('startBtn').disabled = false;
+        log(`Trobats ${snapshot.size} documents`, 'info');
+      } catch (error) {
+        log(`Error comptant documents: ${error.message}`, 'error');
+        document.getElementById('count').textContent = 'Error';
+      }
+    }
+
+    window.deleteAllActions = async function() {
+      const btn = document.getElementById('startBtn');
+      
+      // Confirmació extra
+      if (!confirm('Estàs ABSOLUTAMENT SEGUR que vols esborrar TOTS els logs? Aquesta acció NO es pot desfer!')) {
+        return;
+      }
+      
+      btn.disabled = true;
+      
+      try {
+        log('🗑️ Iniciant esborrament de tots els logs d\'acció...', 'warning');
+        
+        const actionsRef = collection(db, 'actions');
+        const snapshot = await getDocs(actionsRef);
+        
+        log(`📊 Trobats ${snapshot.size} documents a esborrar`, 'info');
+        
+        let deleted = 0;
+        let batch = writeBatch(db);
+        let batchCount = 0;
+        let totalBatches = 0;
+        
+        for (const docSnapshot of snapshot.docs) {
+          batch.delete(docSnapshot.ref);
+          deleted++;
+          batchCount++;
+          
+          // Firestore permet màxim 500 operacions per batch
+          if (batchCount >= 500) {
+            await batch.commit();
+            totalBatches++;
+            log(`🗑️ Esborrats ${deleted} documents (batch ${totalBatches})`, 'info');
+            batch = writeBatch(db);
+            batchCount = 0;
+          }
+        }
+        
+        // Commit final si queden operacions
+        if (batchCount > 0) {
+          await batch.commit();
+          totalBatches++;
+          log(`🗑️ Esborrats ${deleted} documents finals (batch ${totalBatches})`, 'info');
+        }
+        
+        log('', 'info');
+        log('✅ ESBORRAMENT COMPLETAT!', 'success');
+        log(`   - Documents esborrats: ${deleted}`, 'success');
+        log(`   - Batches executats: ${totalBatches}`, 'info');
+        
+        document.getElementById('count').textContent = '0';
+        
+      } catch (error) {
+        log(`❌ Error: ${error.message}`, 'error');
+        console.error('Error complet:', error);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Comptar documents al carregar
+    countDocuments();
+  </script>
+</body>
+</html>

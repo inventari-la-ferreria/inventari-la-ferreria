@@ -1,0 +1,10 @@
+{
+  "pcs": [
+    { "id": "PC-001", "code": "PC-001", "tag": "PC-001", "name": "Aula 1 PC-001", "location": "Aula 1", "status": "ok", "owner": "Admin", "specs": { "cpu": "Intel i5", "ram": "8GB", "storage": "256GB SSD", "os": "Windows 10", "model": "Dell" }, "qrPath": null },
+    { "id": "PC-002", "code": "PC-002", "tag": "PC-002", "name": "Aula 1 PC-002", "location": "Aula 1", "status": "ok", "owner": "Admin", "specs": { "cpu": "Intel i3", "ram": "8GB", "storage": "500GB HDD", "os": "Windows 10", "model": "HP" }, "qrPath": null }
+  ],
+  "components": [
+    { "id": "COMP-001", "type": "RAM", "brand": "Kingston", "model": "KVR16", "quantity": 10, "location": "Almacén", "status": "available" },
+    { "id": "COMP-002", "type": "SSD", "brand": "Samsung", "model": "EVO", "quantity": 5, "location": "Almacén", "status": "available" }
+  ]
+}

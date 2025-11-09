@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+  <!-- Favicon PNG -->
+  <link rel="icon" type="image/png" href="/assets/logo-icon.png?v=2" />
+  <link rel="apple-touch-icon" href="/assets/logo-icon.png?v=2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>La Ferreria Inventari</title>
+    <!-- TEMPORALMENTE DESHABILITADO: Scripts de Google Drive API
+         Estos causan conflicto con Firebase Auth
+    <script>
+      console.log('Inicializando stubs de Google...');
+      // Stubs y flags para manejar la carga de scripts de Google
+      window.__gapiLoaded = false;
+      window.__gisLoaded = false;
+      window.__onGapiLoadedCallback = null;
+      window.__onGisLoadedCallback = null;
+
+      window.gapiLoaded = function () {
+        console.log('GAPI cargado');
+        window.__gapiLoaded = true;
+        if (window.__onGapiLoadedCallback) {
+          console.log('Ejecutando callback de GAPI');
+          try { 
+            window.__onGapiLoadedCallback(); 
+          } catch (e) { 
+            console.error('Error en callback de GAPI:', e); 
+          }
+        } else {
+          console.log('No hay callback de GAPI registrado aún');
+        }
+      };
+
+      window.gisLoaded = function () {
+        console.log('GIS cargado');
+        window.__gisLoaded = true;
+        if (window.__onGisLoadedCallback) {
+          console.log('Ejecutando callback de GIS');
+          try { 
+            window.__onGisLoadedCallback(); 
+          } catch (e) { 
+            console.error('Error en callback de GIS:', e); 
+          }
+        } else {
+          console.log('No hay callback de GIS registrado aún');
+        }
+      };
+    </script>
+    <script src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+    <script src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

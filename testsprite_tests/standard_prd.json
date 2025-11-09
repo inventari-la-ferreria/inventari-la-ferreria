@@ -1,0 +1,25 @@
+{
+  "project": "inventory-web",
+  "version": "1.0",
+  "requirements": [
+    {
+      "id": "REQ-NAV-001",
+      "title": "Navegación básica",
+      "description": "La aplicación debe cargar la home y permitir navegar a páginas públicas.",
+      "acceptanceCriteria": [
+        "La home carga sin errores",
+        "La página de login se renderiza"
+      ]
+    },
+    {
+      "id": "REQ-AUTH-001",
+      "title": "Autenticación requerida para páginas privadas",
+      "description": "Se debe requerir autenticación para acceder a rutas protegidas como Dashboard.",
+      "acceptanceCriteria": [
+        "Al acceder a rutas privadas sin sesión, se muestra login o se bloquea el contenido"
+      ]
+    }
+  ]
+}
+
+

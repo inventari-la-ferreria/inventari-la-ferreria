@@ -1,0 +1,24 @@
+{
+  "baseUrl": "http://localhost:5173",
+  "testPlan": [
+    {
+      "id": "frontend-basic",
+      "title": "Smoke tests Frontend",
+      "description": "Verifica carga básica de rutas.",
+      "steps": [
+        {
+          "id": "home-load",
+          "title": "Carga de la página principal",
+          "actions": [
+            { "type": "goto", "url": "/" }
+          ],
+          "assertions": [
+            { "type": "status", "value": 200 }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+

@@ -1,0 +1,162 @@
+{
+  "tech_stack": [
+    "TypeScript",
+    "React",
+    "Vite",
+    "React Router",
+    "TanStack React Query",
+    "Firebase (Client)",
+    "Firebase Admin (scripts)",
+    "MUI",
+    "Zod",
+    "Zustand",
+    "PWA (vite-plugin-pwa)"
+  ],
+  "features": [
+    {
+      "name": "App shell y routing",
+      "description": "Aplicación SPA con enrutamiento y tema; configuración de cliente de queries.",
+      "files": [
+        "inventory-web/src/main.tsx",
+        "inventory-web/src/App.tsx",
+        "inventory-web/src/app/router.tsx",
+        "inventory-web/src/app/theme.ts",
+        "inventory-web/src/app/ThemeContext.tsx",
+        "inventory-web/src/app/queryClient.ts"
+      ]
+    },
+    {
+      "name": "Autenticación y roles",
+      "description": "Gestión de sesión con Firebase, control de acceso por roles y compuertas de UI.",
+      "files": [
+        "inventory-web/src/lib/firebaseClient.ts",
+        "inventory-web/src/app/firebase.ts",
+        "inventory-web/src/modules/auth/useAuth.ts",
+        "inventory-web/src/modules/auth/AuthGate.tsx",
+        "inventory-web/src/modules/auth/RoleGuard.tsx",
+        "inventory-web/src/modules/auth/LoginPage.tsx",
+        "inventory-web/src/modules/auth/LogoutButton.tsx",
+        "inventory-web/src/modules/auth/ProfilePage.tsx"
+      ]
+    },
+    {
+      "name": "Inventario: páginas principales",
+      "description": "Pantallas CRUD y analíticas para accesorios, componentes, PCs, incidencias y dashboard.",
+      "files": [
+        "inventory-web/src/modules/inventory/pages/AccessoriesPage.tsx",
+        "inventory-web/src/modules/inventory/pages/ComponentsPage.tsx",
+        "inventory-web/src/modules/inventory/pages/PcsListPage.tsx",
+        "inventory-web/src/modules/inventory/pages/PcDetailPage.tsx",
+        "inventory-web/src/modules/inventory/pages/AllIncidentsPage.tsx",
+        "inventory-web/src/modules/inventory/pages/AnalyticsPage.tsx",
+        "inventory-web/src/modules/inventory/pages/DashboardPage.tsx",
+        "inventory-web/src/modules/inventory/pages/AdminPage.tsx",
+        "inventory-web/src/modules/inventory/pages/ActionHistoryGlobalPage.tsx",
+        "inventory-web/src/modules/inventory/pages/ScannerPage.tsx"
+      ]
+    },
+    {
+      "name": "Inventario: componentes UI",
+      "description": "Conjunto de componentes React para formularios, tablas y flujos de inventario.",
+      "files": [
+        "inventory-web/src/modules/inventory/components"
+      ]
+    },
+    {
+      "name": "Servicios de datos",
+      "description": "Capa de servicios para accesorios, componentes, PCs, incidencias, exportaciones y usuarios.",
+      "files": [
+        "inventory-web/src/services/accessories.ts",
+        "inventory-web/src/services/components.ts",
+        "inventory-web/src/services/pcs.ts",
+        "inventory-web/src/services/incidents.ts",
+        "inventory-web/src/services/export.ts",
+        "inventory-web/src/services/users.ts",
+        "inventory-web/src/services/audits.ts",
+        "inventory-web/src/services/csv.ts",
+        "inventory-web/src/services/logs.ts",
+        "inventory-web/src/services/qrs.ts",
+        "inventory-web/src/services/pcReport.ts",
+        "inventory-web/src/services/incidentReport.ts",
+        "inventory-web/src/services/googleDrive.ts",
+        "inventory-web/src/services/driveService.ts",
+        "inventory-web/src/services/import.ts"
+      ]
+    },
+    {
+      "name": "Hooks de datos (React Query)",
+      "description": "Hooks para analíticas, componentes e estadísticas del inventario.",
+      "files": [
+        "inventory-web/src/modules/inventory/api/useAnalytics.ts",
+        "inventory-web/src/modules/inventory/api/useComponents.ts",
+        "inventory-web/src/modules/inventory/api/useStats.ts"
+      ]
+    },
+    {
+      "name": "QR y escaneo",
+      "description": "Generación y parsing de QR, integración de escáner en la UI.",
+      "files": [
+        "inventory-web/src/qr/bootstrap.ts",
+        "inventory-web/src/qr/parser.ts",
+        "inventory-web/src/qr/scanner.ts",
+        "inventory-web/src/modules/inventory/pages/ScannerPage.tsx",
+        "inventory-web/src/modules/qr/qrParser.ts",
+        "inventory-web/src/modules/qr/scanner.ts",
+        "inventory-web/src/modules/qr/useQrGenerator.ts"
+      ]
+    },
+    {
+      "name": "Exportación e informes (PDF/CSV)",
+      "description": "Exportación a PDF con pdfmake y CSV; configuración de fuentes y temas.",
+      "files": [
+        "inventory-web/src/lib/pdfMakeConfig.ts",
+        "inventory-web/src/services/export.ts",
+        "inventory-web/src/services/csv.ts",
+        "inventory-web/src/services/pcReport.ts",
+        "inventory-web/src/services/incidentReport.ts"
+      ]
+    },
+    {
+      "name": "UI compartida y loading",
+      "description": "Componentes compartidos de UI y overlay de carga.",
+      "files": [
+        "inventory-web/src/shared/ui/AnimatedDialog.tsx",
+        "inventory-web/src/shared/ui/Layout.tsx",
+        "inventory-web/src/shared/loading/LoadingOverlay.tsx",
+        "inventory-web/src/shared/ui/UnderConstruction.tsx"
+      ]
+    },
+    {
+      "name": "Estado y validación",
+      "description": "Gestión de estado con Zustand y validaciones con Zod.",
+      "files": [
+        "inventory-web/src/modules/inventory/**",
+        "inventory-web/src/shared/types.ts"
+      ]
+    },
+    {
+      "name": "Configuración de build y servidor",
+      "description": "Configuración de Vite, alias, optimizaciones y puertos (dev/preview).",
+      "files": [
+        "inventory-web/vite.config.ts",
+        "inventory-web/index.html",
+        "inventory-web/public/**"
+      ]
+    },
+    {
+      "name": "Scripts de mantenimiento y migraciones",
+      "description": "Scripts para seed, migraciones y utilidades de datos.",
+      "files": [
+        "inventory-web/scripts/create_admin.js",
+        "inventory-web/scripts/seed_data.js",
+        "inventory-web/scripts/seed_accessories.js",
+        "inventory-web/scripts/expand_quantity_accessories.cjs",
+        "inventory-web/scripts/migrate_actions_firestore.mjs",
+        "inventory-web/scripts/migrate_action_messages.cjs",
+        "inventory-web/scripts/delete_all_incidents.js"
+      ]
+    }
+  ]
+}
+
+

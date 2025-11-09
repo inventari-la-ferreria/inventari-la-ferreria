@@ -1,0 +1,46 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+# Ignorar claves y archivos sensibles
+service-account.json
+*.key
+
+# Firebase/service account and credentials
+config/credentials/
+**/service-account*.json
+**/inventari-ies-*.json
+
+# Environment
+.env
+.env.*
+
+# Firebase emulators and caches
+.firebase/
+
+# Vite cache
+.vite/
+
+# Do not commit built artifacts (safety)
+dist/
+inventory-web/dist/

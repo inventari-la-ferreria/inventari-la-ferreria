@@ -1,0 +1,241 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  Box,
+  Card,
+  CardContent,
+  Typography,
+  Chip,
+  Button,
+  Tabs,
+  Tab,
+  Grid,
+  Divider,
+  CircularProgress,
+  Stack,
+} from '@mui/material';
+import { ArrowBack as ArrowBackIcon, Edit as EditIcon } from '@mui/icons-material';
+import type { Asset } from '../../../shared/types';
+import { getAsset } from '../../../services/assets';
+import { useAuth } from '../../auth/useAuth';
+
+const STATUS_LABELS = {
+  OK: 'Correcte',
+  ISSUE: 'Amb problema',
+  MAINTENANCE: 'Manteniment',
+  RETIRED: 'Retirat',
+};
+
+const DEVICE_TYPE_LABELS = {
+  PC: 'PC',
+  MONITOR: 'Monitor',
+  ROUTER: 'Router',
+  SWITCH: 'Switch',
+  PRINTER: 'Impressora',
+  PROJECTOR: 'Projector',
+  AP: 'Punt d\'Accés',
+  NAS: 'NAS',
+  OTHER: 'Altres',
+};
+
+export default function AssetDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [asset, setAsset] = useState<Asset | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tabValue, setTabValue] = useState(0);
+
+  const canEdit = user?.role === 'admin' || user?.role === 'teacher';
+
+  useEffect(() => {
+    if (id) {
+      loadAsset();
+    }
+  }, [id]);
+
+  const loadAsset = async () => {
+    if (!id) return;
+    try {
+      setLoading(true);
+      const data = await getAsset(id);
+      setAsset(data);
+    } catch (error) {
+      console.error('Error carregant actiu:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (!asset) {
+    return (
+      <Box sx={{ p: 3 }}>
+        <Typography>Actiu no trobat</Typography>
+      </Box>
+    );
+  }
+
+  return (
+    <Box sx={{ p: 3 }}>
+      {/* Header */}
+      <Box sx={{ mb: 3 }}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/assets')} sx={{ mb: 2 }}>
+          Tornar
+        </Button>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Box>
+            <Typography variant="h4" gutterBottom>
+              {asset.saceId}
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <Chip label={DEVICE_TYPE_LABELS[asset.deviceType]} variant="outlined" />
+              <Chip label={STATUS_LABELS[asset.status]} color="primary" />
+              {asset.openIncidentsCount > 0 && (
+                <Chip label={`${asset.openIncidentsCount} incidències`} color="error" />
+              )}
+            </Stack>
+          </Box>
+          {canEdit && (
+            <Button variant="contained" startIcon={<EditIcon />} onClick={() => navigate(`/assets/${id}/edit`)}>
+              Editar
+            </Button>
+          )}
+        </Box>
+      </Box>
+
+      {/* Tabs */}
+      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+        <Tabs value={tabValue} onChange={(_, v) => setTabValue(v)}>
+          <Tab label="General" />
+          <Tab label="Especificacions" />
+          <Tab label="Xarxa" />
+          <Tab label="Incidències" />
+          <Tab label="Registre" />
+        </Tabs>
+      </Box>
+
+      {/* Tab: General */}
+      {tabValue === 0 && (
+        <Card>
+          <CardContent>
+            <Typography variant="h6" gutterBottom>Informació General</Typography>
+            <Divider sx={{ mb: 2 }} />
+            <Grid container spacing={2}>
+              <Grid item xs={12} sm={6}>
+                <Typography variant="subtitle2" color="text.secondary">SACE ID</Typography>
+                <Typography variant="body1">{asset.saceId}</Typography>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Typography variant="subtitle2" color="text.secondary">Tipus</Typography>
+                <Typography variant="body1">{DEVICE_TYPE_LABELS[asset.deviceType]}</Typography>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Typography variant="subtitle2" color="text.secondary">Marca</Typography>
+                <Typography variant="body1">{asset.brand || '-'}</Typography>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Typography variant="subtitle2" color="text.secondary">Model</Typography>
+                <Typography variant="body1">{asset.model || '-'}</Typography>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Typography variant="subtitle2" color="text.secondary">Número de Sèrie</Typography>
+                <Typography variant="body1">{asset.serialNumber || '-'}</Typography>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Typography variant="subtitle2" color="text.secondary">Aula</Typography>
+                <Typography variant="body1">{asset.room || '-'}</Typography>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Typography variant="subtitle2" color="text.secondary">Edifici</Typography>
+                <Typography variant="body1">{asset.building || '-'}</Typography>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <Typography variant="subtitle2" color="text.secondary">Estat</Typography>
+                <Typography variant="body1">{STATUS_LABELS[asset.status]}</Typography>
+              </Grid>
+              {asset.notes && (
+                <Grid item xs={12}>
+                  <Typography variant="subtitle2" color="text.secondary">Notes</Typography>
+                  <Typography variant="body1">{asset.notes}</Typography>
+                </Grid>
+              )}
+            </Grid>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Tab: Especificacions */}
+      {tabValue === 1 && (
+        <Card>
+          <CardContent>
+            <Typography variant="h6" gutterBottom>Especificacions</Typography>
+            <Divider sx={{ mb: 2 }} />
+            <pre>{JSON.stringify(asset.specs, null, 2)}</pre>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Tab: Xarxa */}
+      {tabValue === 2 && (
+        <Card>
+          <CardContent>
+            <Typography variant="h6" gutterBottom>Configuració de Xarxa</Typography>
+            <Divider sx={{ mb: 2 }} />
+            {asset.network ? (
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="subtitle2" color="text.secondary">IP</Typography>
+                  <Typography variant="body1">{asset.network.ip || '-'}</Typography>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="subtitle2" color="text.secondary">MAC</Typography>
+                  <Typography variant="body1">{asset.network.mac || '-'}</Typography>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="subtitle2" color="text.secondary">Hostname</Typography>
+                  <Typography variant="body1">{asset.network.hostname || '-'}</Typography>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="subtitle2" color="text.secondary">VLAN</Typography>
+                  <Typography variant="body1">{asset.network.vlan || '-'}</Typography>
+                </Grid>
+              </Grid>
+            ) : (
+              <Typography color="text.secondary">No hi ha configuració de xarxa</Typography>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Tab: Incidències */}
+      {tabValue === 3 && (
+        <Card>
+          <CardContent>
+            <Typography variant="h6" gutterBottom>Incidències</Typography>
+            <Divider sx={{ mb: 2 }} />
+            <Typography color="text.secondary">Incidències obertes: {asset.openIncidentsCount}</Typography>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Tab: Registre */}
+      {tabValue === 4 && (
+        <Card>
+          <CardContent>
+            <Typography variant="h6" gutterBottom>Registre d'Accions</Typography>
+            <Divider sx={{ mb: 2 }} />
+            <Typography color="text.secondary">Historial d'accions (per implementar)</Typography>
+          </CardContent>
+        </Card>
+      )}
+    </Box>
+  );
+}

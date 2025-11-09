@@ -1,0 +1,198 @@
+import { useState } from 'react';
+import {
+  Box,
+  Typography,
+  Button,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  IconButton,
+  Alert,
+  Chip,
+  Stack,
+  CircularProgress,
+} from '@mui/material';
+import {
+  Add as AddIcon,
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+} from '@mui/icons-material';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { ComponentFormDialog } from '../components/ComponentFormDialog';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import type { Component, ComponentType } from '../../../shared/types';
+import { getComponents, removeComponent } from '../../../services/components';
+import { useAuth } from '../../auth/useAuth';
+
+const componentTypes: Record<ComponentType, string> = {
+  cpu: 'Procesador',
+  gpu: 'Tarjeta Gráfica',
+  ram: 'Memoria RAM',
+  storage: 'Almacenamiento',
+  motherboard: 'Placa Base',
+  psu: 'Fuente de Alimentación',
+  case: 'Caja/Chasis',
+  cooling: 'Refrigeración',
+  peripheral: 'Periférico',
+  other: 'Otro'
+};
+
+export const ComponentsPage = () => {
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedComponent, setSelectedComponent] = useState<Component | null>(null);
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  const { data: components, isLoading, error } = useQuery({
+    queryKey: ['components'],
+    queryFn: getComponents,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (component: Component) => 
+      removeComponent(component.id, component.name, user!.uid, user!.email!, component.pcId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['components'] });
+    },
+  });
+
+  const handleEdit = (component: Component) => {
+    setSelectedComponent(component);
+    setIsDialogOpen(true);
+  };
+
+  const handleDelete = async (component: Component) => {
+    if (!confirm(`¿Estás seguro de que quieres eliminar el componente ${component.name}?`)) {
+      return;
+    }
+    
+    try {
+      await deleteMutation.mutateAsync(component);
+    } catch (error) {
+      console.error('Error al eliminar componente:', error);
+      alert('Hubo un error al eliminar el componente');
+    }
+  };
+
+  const handleClose = () => {
+    setIsDialogOpen(false);
+    setSelectedComponent(null);
+  };
+
+  return (
+    <Box sx={{ p: 3 }}>
+      <Box sx={{ mb: 4 }}>
+        <Typography variant="h4" gutterBottom>
+          Componentes
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          Gestión de componentes vinculados a los equipos.
+        </Typography>
+      </Box>
+
+      <Paper sx={{ p: 3 }}>
+        <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between" mb={3}>
+          <Typography variant="h6">
+            Listado de componentes
+          </Typography>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setIsDialogOpen(true)}
+          >
+            Nuevo componente
+          </Button>
+        </Stack>
+
+        {error ? (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            Error al cargar los componentes
+          </Alert>
+        ) : isLoading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+            <CircularProgress />
+          </Box>
+        ) : !components?.length ? (
+          <Alert severity="info">No hay componentes registrados</Alert>
+        ) : (
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Componente</TableCell>
+                  <TableCell>Tipo</TableCell>
+                  <TableCell>Estado</TableCell>
+                  <TableCell>PC Asignado</TableCell>
+                  <TableCell>Fecha Instalación</TableCell>
+                  <TableCell align="right">Acciones</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {components.map((component) => (
+                  <TableRow key={component.id}>
+                    <TableCell>
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                        {component.name}
+                      </Typography>
+                      {component.serialNumber && (
+                        <Typography variant="caption" color="text.secondary" display="block">
+                          S/N: {component.serialNumber}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>{componentTypes[component.type]}</TableCell>
+                    <TableCell>
+                      <Chip
+                        label={component.status === 'active' ? 'Activo' : 'Repuesto'}
+                        color={component.status === 'active' ? 'success' : 'info'}
+                        size="small"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      {component.pcId || '-'}
+                    </TableCell>
+                    <TableCell>
+                      {component.installDate
+                        ? format(component.installDate, "d 'de' MMMM, yyyy", { locale: es })
+                        : '-'}
+                    </TableCell>
+                    <TableCell align="right">
+                      <IconButton
+                        size="small"
+                        onClick={() => handleEdit(component)}
+                      >
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        color="error"
+                        onClick={() => handleDelete(component)}
+                      >
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </Paper>
+
+      <ComponentFormDialog
+        open={isDialogOpen}
+        onClose={handleClose}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['components'] });
+          handleClose();
+        }}
+        component={selectedComponent || undefined}
+      />
+    </Box>
+  );
+};

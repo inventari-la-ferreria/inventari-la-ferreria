@@ -1,0 +1,447 @@
+import { useState, useEffect } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
+  Box,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  FormHelperText,
+  CircularProgress,
+  Grid,
+} from '@mui/material';
+import { DatePicker } from '@mui/x-date-pickers';
+import type { Component, ComponentType, ComponentStatus } from '../../../shared/types';
+
+const componentSchema = z.object({
+  type: z.enum(['cpu', 'gpu', 'ram', 'storage', 'motherboard', 'psu', 'case', 'cooling', 'peripheral', 'other']),
+  name: z.string().min(1, 'El nombre es requerido'),
+  serialNumber: z.string().optional(),
+  status: z.enum(['active', 'replaced', 'removed', 'spare']),
+  specs: z.record(z.string()),
+  purchaseDate: z.date().nullable(),
+  installDate: z.date().nullable(),
+  warrantyUntil: z.date().nullable(),
+  price: z.number().min(0).nullable(),
+  vendor: z.string().optional(),
+  notes: z.string().optional(),
+  pcId: z.string().optional(),
+});
+
+type ComponentFormData = z.infer<typeof componentSchema>;
+
+interface ComponentFormDialogProps {
+  open: boolean;
+  onClose: () => void;
+  component?: Component;
+  pcId?: string;
+  onSuccess: () => void;
+}
+
+const componentTypes: { value: ComponentType; label: string }[] = [
+  { value: 'cpu', label: 'Procesador' },
+  { value: 'gpu', label: 'Tarjeta Gráfica' },
+  { value: 'ram', label: 'Memoria RAM' },
+  { value: 'storage', label: 'Almacenamiento' },
+  { value: 'motherboard', label: 'Placa Base' },
+  { value: 'psu', label: 'Fuente de Alimentación' },
+  { value: 'case', label: 'Caja/Chasis' },
+  { value: 'cooling', label: 'Refrigeración' },
+  { value: 'peripheral', label: 'Periférico' },
+  { value: 'other', label: 'Otro' },
+];
+
+export const ComponentFormDialog = ({
+  open,
+  onClose,
+  component,
+  pcId,
+  onSuccess,
+}: ComponentFormDialogProps) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+    reset,
+    watch,
+  } = useForm<ComponentFormData>({
+    resolver: zodResolver(componentSchema),
+    defaultValues: component
+      ? {
+          ...component,
+          type: component.type,
+          name: component.name,
+          serialNumber: component.serialNumber || '',
+          status: component.status,
+          specs: component.specs || {},
+          purchaseDate: component.purchaseDate ? new Date(component.purchaseDate) : null,
+          installDate: component.installDate ? new Date(component.installDate) : null,
+          warrantyUntil: component.warrantyUntil ? new Date(component.warrantyUntil) : null,
+          price: component.price || null,
+          vendor: component.vendor || '',
+          notes: component.notes || '',
+        }
+      : {
+          type: 'other',
+          name: '',
+          status: pcId ? 'active' : 'spare',
+          specs: {},
+          purchaseDate: null,
+          installDate: null,
+          warrantyUntil: null,
+          price: null,
+          pcId,
+          vendor: '',
+          notes: '',
+          serialNumber: '',
+        },
+  });
+
+  const componentType = watch('type');
+
+  // Campos específicos según el tipo de componente
+  const getSpecificFields = () => {
+    switch (componentType) {
+      case 'cpu':
+        return (
+          <>
+            <Controller
+              name="specs.cores"
+              control={control}
+              defaultValue=""
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  label="Núcleos"
+                  fullWidth
+                  sx={{ mb: 2 }}
+                />
+              )}
+            />
+            <Controller
+              name="specs.frequency"
+              control={control}
+              defaultValue=""
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  label="Frecuencia"
+                  fullWidth
+                  sx={{ mb: 2 }}
+                />
+              )}
+            />
+          </>
+        );
+      case 'ram':
+        return (
+          <>
+            <Controller
+              name="specs.capacity"
+              control={control}
+              defaultValue=""
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  label="Capacidad (GB)"
+                  fullWidth
+                  sx={{ mb: 2 }}
+                />
+              )}
+            />
+            <Controller
+              name="specs.type"
+              control={control}
+              defaultValue=""
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  label="Tipo (DDR4, DDR5, etc.)"
+                  fullWidth
+                  sx={{ mb: 2 }}
+                />
+              )}
+            />
+          </>
+        );
+      case 'storage':
+        return (
+          <>
+            <Controller
+              name="specs.capacity"
+              control={control}
+              defaultValue=""
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  label="Capacidad (GB)"
+                  fullWidth
+                  sx={{ mb: 2 }}
+                />
+              )}
+            />
+            <Controller
+              name="specs.type"
+              control={control}
+              defaultValue=""
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  label="Tipo (SSD, HDD, etc.)"
+                  fullWidth
+                  sx={{ mb: 2 }}
+                />
+              )}
+            />
+          </>
+        );
+      default:
+        return null;
+    }
+  };
+
+  useEffect(() => {
+    if (component) {
+      reset({
+        ...component,
+        type: component.type,
+        name: component.name,
+        serialNumber: component.serialNumber || '',
+        status: component.status,
+        specs: component.specs || {},
+        purchaseDate: component.purchaseDate ? new Date(component.purchaseDate) : null,
+        installDate: component.installDate ? new Date(component.installDate) : null,
+        warrantyUntil: component.warrantyUntil ? new Date(component.warrantyUntil) : null,
+        price: component.price || null,
+        vendor: component.vendor || '',
+        notes: component.notes || '',
+      });
+    }
+  }, [component, reset]);
+
+  const onSubmit = async (data: ComponentFormData) => {
+    try {
+      setIsSubmitting(true);
+      // TODO: Implementar lógica de guardado
+      onSuccess();
+      onClose();
+      reset();
+    } catch (error) {
+      console.error('Error al guardar componente:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth="md"
+      fullWidth
+      PaperProps={{
+        sx: { borderRadius: 2 },
+      }}
+    >
+      <DialogTitle>
+        {component ? 'Editar Componente' : 'Nuevo Componente'}
+      </DialogTitle>
+
+      <form onSubmit={handleSubmit(onSubmit)}>
+        <DialogContent>
+          <Box sx={{ display: 'grid', gap: 2 }}>
+            <Grid container spacing={2}>
+              <Grid item xs={12} sm={6}>
+                <Controller
+                  name="type"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControl fullWidth error={!!errors.type}>
+                      <InputLabel>Tipo</InputLabel>
+                      <Select {...field} label="Tipo">
+                        {componentTypes.map((type) => (
+                          <MenuItem key={type.value} value={type.value}>
+                            {type.label}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                      {errors.type && (
+                        <FormHelperText>{errors.type.message}</FormHelperText>
+                      )}
+                    </FormControl>
+                  )}
+                />
+              </Grid>
+
+              <Grid item xs={12} sm={6}>
+                <Controller
+                  name="name"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Nombre"
+                      error={!!errors.name}
+                      helperText={errors.name?.message}
+                      fullWidth
+                    />
+                  )}
+                />
+              </Grid>
+
+              <Grid item xs={12} sm={6}>
+                <Controller
+                  name="serialNumber"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Número de Serie"
+                      fullWidth
+                    />
+                  )}
+                />
+              </Grid>
+
+              <Grid item xs={12} sm={6}>
+                <Controller
+                  name="status"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControl fullWidth error={!!errors.status}>
+                      <InputLabel>Estado</InputLabel>
+                      <Select {...field} label="Estado">
+                        <MenuItem value="active">Activo</MenuItem>
+                        <MenuItem value="spare">Repuesto</MenuItem>
+                        <MenuItem value="replaced">Reemplazado</MenuItem>
+                        <MenuItem value="removed">Removido</MenuItem>
+                      </Select>
+                      {errors.status && (
+                        <FormHelperText>{errors.status.message}</FormHelperText>
+                      )}
+                    </FormControl>
+                  )}
+                />
+              </Grid>
+
+              <Grid item xs={12}>
+                {getSpecificFields()}
+              </Grid>
+
+              <Grid item xs={12} sm={6}>
+                <Controller
+                  name="purchaseDate"
+                  control={control}
+                  render={({ field }) => (
+                    <DatePicker
+                      label="Fecha de Compra"
+                      value={field.value}
+                      onChange={(date) => field.onChange(date)}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          error: !!errors.purchaseDate,
+                          helperText: errors.purchaseDate?.message,
+                        },
+                      }}
+                    />
+                  )}
+                />
+              </Grid>
+
+              <Grid item xs={12} sm={6}>
+                <Controller
+                  name="warrantyUntil"
+                  control={control}
+                  render={({ field }) => (
+                    <DatePicker
+                      label="Garantía Hasta"
+                      value={field.value}
+                      onChange={(date) => field.onChange(date)}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          error: !!errors.warrantyUntil,
+                          helperText: errors.warrantyUntil?.message,
+                        },
+                      }}
+                    />
+                  )}
+                />
+              </Grid>
+
+              <Grid item xs={12} sm={6}>
+                <Controller
+                  name="price"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Precio"
+                      type="number"
+                      error={!!errors.price}
+                      helperText={errors.price?.message}
+                      fullWidth
+                      inputProps={{ min: 0, step: 0.01 }}
+                    />
+                  )}
+                />
+              </Grid>
+
+              <Grid item xs={12} sm={6}>
+                <Controller
+                  name="vendor"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Proveedor"
+                      fullWidth
+                    />
+                  )}
+                />
+              </Grid>
+
+              <Grid item xs={12}>
+                <Controller
+                  name="notes"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Notas"
+                      multiline
+                      rows={4}
+                      fullWidth
+                    />
+                  )}
+                />
+              </Grid>
+            </Grid>
+          </Box>
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button
+            variant="contained"
+            type="submit"
+            disabled={isSubmitting}
+            startIcon={isSubmitting ? <CircularProgress size={20} /> : null}
+          >
+            {component ? 'Guardar Cambios' : 'Crear Componente'}
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+};

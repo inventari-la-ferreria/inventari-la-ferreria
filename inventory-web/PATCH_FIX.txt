@@ -1,0 +1,29 @@
+Necesito corregir manualmente el archivo PcDetailPage.tsx
+
+Líneas 135-165 deben ser:
+
+  const componentsQuery = useQuery({
+    queryKey: ['pc-accessories', id],
+    queryFn: async () => {
+      if (!id) return [];
+      return await getAccessoriesByPc(id);
+    },
+    enabled: Boolean(id),
+  });
+
+  const handleUnassignAccessory = async (accessory: any) => {
+    if (!user || !accessory.pcId) return;
+    setIsUnassigning(true);
+    try {
+      await unassignAccessory(accessory.id, accessory.name, user.uid, user.email || '', accessory.pcId);
+      setNotification({ type: 'success', message: 'Accesorio desasignado correctamente' });
+      setUnassignDialog({ open: false, accessory: null });
+      componentsQuery.refetch();
+    } catch (error: any) {
+      setNotification({ type: 'error', message: error?.message || 'Error al desasignar accesorio' });
+    } finally {
+      setIsUnassigning(false);
+    }
+  };
+
+  const upgradesQuery = useQuery({

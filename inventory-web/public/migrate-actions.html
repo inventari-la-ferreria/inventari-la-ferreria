@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Migració de Missatges d'Acció</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 20px;
+    }
+    button {
+      background: #1976d2;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin: 10px 5px;
+    }
+    button:hover {
+      background: #1565c0;
+    }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    #log {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f9f9f9;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .success { color: #2e7d32; }
+    .error { color: #c62828; }
+    .info { color: #0277bd; }
+    .warning { color: #f57c00; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔄 Migració de Missatges d'Acció</h1>
+    <p>Aquest script traduirà tots els missatges d'acció de castellà a català a la base de dades.</p>
+    
+    <button id="startBtn" onclick="startMigration()">Iniciar Migració</button>
+    <button onclick="clearLog()">Netejar Log</button>
+    
+    <div id="log"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { getFirestore, collection, getDocs, writeBatch, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+    // Configuració de Firebase (la mateixa que a l'app)
+    const firebaseConfig = {
+      apiKey: "AIzaSyDKq9iDwVu1YZsAL0bVXhABa3pBZz4nM0w",
+      authDomain: "laferreria-inventari.firebaseapp.com",
+      projectId: "laferreria-inventari",
+      storageBucket: "laferreria-inventari.firebasestorage.app",
+      messagingSenderId: "775085645359",
+      appId: "1:775085645359:web:5a2d5b29e45ef34f4a5e38",
+      measurementId: "G-P0B7ZQBXZB"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Diccionari de traduccions
+    const translations = {
+      // Accessoris
+      'Añadió': 'Afegí',
+      'unidad(es)': 'unitat(s)',
+      'Actualizó el accesorio': 'Actualitzà l\'accessori',
+      'Añadió el accesorio': 'Afegí l\'accessori',
+      
+      // PCs
+      'Creó nueva PC': 'Creà nova PC',
+      'Editó la PC': 'Edità la PC',
+      
+      // Rols
+      'Cambió el rol de usuario': 'Canvià el rol d\'usuari',
+      
+      // Actualitzacions
+      'Actualización': 'Actualització',
+      'Aumento de memoria': 'Augment de memòria',
+      
+      // Tipus d'actualització
+      'Almacenamiento': 'Emmagatzematge',
+      'Motherboard': 'Placa Base',
+      'Fuente de alimentación': 'Font d\'alimentació',
+      'Refrigeración': 'Refrigeració',
+      'Otro': 'Altre',
+    };
+
+    function translateMessage(message) {
+      if (!message || typeof message !== 'string') return message;
+      
+      let translated = message;
+      
+      // Aplicar totes les traduccions
+      for (const [spanish, catalan] of Object.entries(translations)) {
+        translated = translated.replace(new RegExp(spanish, 'g'), catalan);
+      }
+      
+      return translated;
+    }
+
+    function log(message, type = 'info') {
+      const logDiv = document.getElementById('log');
+      const line = document.createElement('div');
+      line.className = type;
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logDiv.appendChild(line);
+      logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    window.clearLog = function() {
+      document.getElementById('log').innerHTML = '';
+    }
+
+    window.startMigration = async function() {
+      const btn = document.getElementById('startBtn');
+      btn.disabled = true;
+      
+      try {
+        log('🔄 Iniciant migració de missatges d\'acció...', 'info');
+        
+        const actionsRef = collection(db, 'actions');
+        const snapshot = await getDocs(actionsRef);
+        
+        log(`📊 Trobats ${snapshot.size} documents`, 'info');
+        
+        let updated = 0;
+        let skipped = 0;
+        let batch = writeBatch(db);
+        let batchCount = 0;
+        let totalBatches = 0;
+        
+        for (const docSnapshot of snapshot.docs) {
+          const data = docSnapshot.data();
+          
+          if (data.details) {
+            const translatedDetails = translateMessage(data.details);
+            
+            if (translatedDetails !== data.details) {
+              batch.update(docSnapshot.ref, { details: translatedDetails });
+              updated++;
+              batchCount++;
+              
+              log(`✏️  Traduït: "${data.details}" → "${translatedDetails}"`, 'success');
+              
+              // Firestore permet màxim 500 operacions per batch
+              if (batchCount >= 500) {
+                await batch.commit();
+                totalBatches++;
+                log(`💾 Commit batch ${totalBatches} (${batchCount} operacions)`, 'info');
+                batch = writeBatch(db);
+                batchCount = 0;
+              }
+            } else {
+              skipped++;
+            }
+          }
+        }
+        
+        // Commit final si queden operacions
+        if (batchCount > 0) {
+          await batch.commit();
+          totalBatches++;
+          log(`💾 Commit final batch ${totalBatches} (${batchCount} operacions)`, 'info');
+        }
+        
+        log('', 'info');
+        log('✅ MIGRACIÓ COMPLETADA!', 'success');
+        log(`   - Actualitzats: ${updated}`, 'success');
+        log(`   - Sense canvis: ${skipped}`, 'info');
+        log(`   - Total documents: ${snapshot.size}`, 'info');
+        log(`   - Batches executats: ${totalBatches}`, 'info');
+        
+      } catch (error) {
+        log(`❌ Error: ${error.message}`, 'error');
+        console.error('Error complet:', error);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

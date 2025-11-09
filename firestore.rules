@@ -1,0 +1,183 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() { 
+      return request.auth != null; 
+    }
+
+    function userDoc() {
+      return isSignedIn()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid))
+        : null;
+    }
+    
+    function userRole() { 
+      let u = userDoc(); 
+      return u == null ? null : u.data.role; 
+    }
+
+    // Roles
+    function isAdmin() { 
+      return userRole() == 'admin'; 
+    }
+    
+    function isTeacher() { 
+      return userRole() == 'teacher'; 
+    }
+    
+    function isIntern() { 
+      return userRole() == 'intern'; 
+    }
+
+    function isTeacherOrAdmin() {
+      return isAdmin() || isTeacher();
+    }
+
+    function canEditInventory() { 
+      return isAdmin() || isTeacher() || isIntern(); 
+    }
+    
+    function basicRole(r) { 
+      return r in ['student','intern']; 
+    }
+
+    // (Opcional) limitar a dominio
+    function emailAllowed(email) {
+      return email.matches('(?i)^[^@]+@inslaferreria\\.cat$');
+    }
+
+    // Permite al usuario invitado autovincular (linked_uid) sin cambiar email/rol
+    function isSelfActivation() {
+      return isSignedIn()
+        && resource.data.email == request.auth.token.email
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role  == resource.data.role
+        && (
+             (resource.data.linked_uid == null && request.resource.data.linked_uid == request.auth.uid)
+             || (resource.data.linked_uid == request.auth.uid && request.resource.data.linked_uid == request.auth.uid)
+           );
+    }
+
+    // users
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin() || isTeacher());
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && (
+        // El usuario puede actualizar su propio perfil siempre que NO cambie el rol
+        (request.auth.uid == userId 
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.email == resource.data.email)
+        || isAdmin()
+        || (isTeacher() && resource.data.role in ['student','intern'] && request.resource.data.role in ['student','intern'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // pcs
+    match /pcs/{pcId} {
+      allow read: if isSignedIn();
+      allow create, update: if canEditInventory();
+      allow delete: if isAdmin();
+
+      match /{subCollection}/{docId} {
+        allow read: if isSignedIn();
+        allow write: if canEditInventory();
+      }
+    }
+
+    // accessories
+    match /accessories/{accessoryId} {
+      allow read: if isSignedIn();
+      allow create: if canEditInventory();
+      allow update: if canEditInventory();
+      // Permitimos eliminar accesorios a quienes pueden editar inventario (admins/teachers/interns)
+      // El flujo de borrado mueve el documento a `accessories_deleted` y luego lo borra aquí.
+      allow delete: if canEditInventory();
+    }
+
+    // deleted accessories (auditoría)
+    match /accessories_deleted/{delId} {
+      // Solo admins pueden listar/ver accesorios eliminados
+      allow read: if isAdmin();
+      // Cualquier usuario con permiso de edición puede crear el registro de eliminación (cuando se borra un accesorio)
+      allow create: if canEditInventory();
+      // Solo admins pueden eliminar permanentemente un registro de eliminación
+      allow delete: if isAdmin();
+      // No permitimos actualización de registros de eliminación
+      allow update: if false;
+    }
+
+    // allowed_users
+    match /allowed_users/{docId} {
+      allow read: if isSignedIn();
+      allow create: if
+        (isAdmin() && emailAllowed(request.resource.data.email))
+        || (isTeacher() && basicRole(request.resource.data.role) && emailAllowed(request.resource.data.email));
+      allow update: if
+        isAdmin()
+        || (isTeacher() && basicRole(request.resource.data.role))
+        || isSelfActivation();
+      allow delete: if isAdmin();
+    }
+
+    // actions_log (auditoría v2)
+    match /actions_log/{logId} {
+      // Solo administradores (y profesores si se desea) pueden leer
+      allow read: if isAdmin() || isTeacher();
+      // Cualquier usuario autenticado puede registrar una acción
+      allow create: if isSignedIn();
+      // No permitimos modificar/eliminar registros existentes desde el client
+      allow update, delete: if false;
+    }
+
+    // logs (auditoría v1, compatibilidad)
+    match /logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn();
+      allow update, delete: if false;
+    }
+
+    // incidents (colección raíz - en desuso; se mantienen por compatibilidad)
+    match /incidents/{incidentId} {
+      allow read: if isSignedIn();
+      allow create: if isTeacherOrAdmin();
+      allow update: if isTeacherOrAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // components
+    match /components/{compId} {
+      allow read: if isSignedIn();
+      allow create: if canEditInventory();
+      allow update: if canEditInventory();
+      allow delete: if isAdmin();
+
+      // Subcolección de incidencias de componentes
+      match /incidents/{incidentId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() && 
+          request.resource.data.keys().hasAll(['description', 'createdBy', 'createdAt']) &&
+          request.resource.data.createdBy == request.auth.uid;
+        allow update: if isSignedIn() && (
+          isTeacherOrAdmin() || 
+          (resource.data.createdBy == request.auth.uid && 
+           ['status', 'description'].hasAll(request.resource.data.diff(resource.data).affectedKeys()))
+        );
+        allow delete: if isAdmin();
+      }
+    }
+
+    // assignments
+    match /assignments/{assignId} {
+      allow read: if isSignedIn();
+      allow create, update: if canEditInventory();
+      allow delete: if isAdmin();
+    }
+
+    // Bloqueo por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

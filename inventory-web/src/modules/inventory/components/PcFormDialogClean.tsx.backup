@@ -1,0 +1,423 @@
+﻿import { useEffect, useState } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
+  Box,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  FormHelperText,
+  CircularProgress,
+  Checkbox,
+  ListItemText,
+  Chip,
+} from '@mui/material';
+import { addDoc, collection, doc, getDocs, query, setDoc, updateDoc } from 'firebase/firestore';
+import { db } from '../../../app/firebase';
+import { useAuth } from '../../auth/useAuth';
+import { useQueryClient } from '@tanstack/react-query';
+import { useQrGenerator } from '../../qr/useQrGenerator';
+import type { Pc, PcStatus } from '../../../shared/types';
+import { logAction } from '../../../services/logs';
+
+const pcSchema = z.object({
+  tag: z.string().min(1, 'El tag es requerido'),
+  status: z.enum(['ok', 'maintenance', 'down'] as const),
+  location: z.string().min(1, 'La ubicación es requerida'),
+  saceNumber: z.string().optional(), // ✨ Número SACE (opcional)
+  specs: z.object({
+    cpu: z.string().min(1, 'CPU es requerido'),
+    ram: z.string().min(1, 'RAM es requerida'),
+    storage: z.string().min(1, 'Almacenamiento es requerido'),
+    gpu: z.string().optional(),
+    os: z.string().min(1, 'Sistema operativo es requerido'),
+    model: z.string().min(1, 'Modelo es requerido'),
+  }),
+});
+
+type PcFormData = z.infer<typeof pcSchema>;
+
+interface PcFormDialogProps {
+  open: boolean;
+  onClose: () => void;
+  pc?: Pc;
+  onSuccess: () => void;
+}
+
+export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { generateAndUploadQr } = useQrGenerator();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  const [availableAccessories, setAvailableAccessories] = useState<Array<{ id: string; name: string; type: string; pcId?: string | null; isAssignedHere?: boolean }>>([]);
+  const [selectedAccessoryIds, setSelectedAccessoryIds] = useState<string[]>([]);
+  const [accessoryStock, setAccessoryStock] = useState<Map<string, { total: number; available: number; assigned: string[] }>>(new Map());
+
+  const { control, handleSubmit, formState: { errors }, reset } = useForm<PcFormData>({
+    resolver: zodResolver(pcSchema),
+    defaultValues: pc
+      ? {
+          tag: pc.tag,
+          status: pc.status,
+          location: pc.location,
+          saceNumber: (pc as any).saceNumber || '', // ✨ SACE
+          specs: (pc as any).specs ?? {
+            cpu: (pc as any).cpu ?? '',
+            ram: (pc as any).ram ?? (typeof (pc as any).ram_gb === 'number' ? String((pc as any).ram_gb) : ''),
+            storage: (pc as any).storage ?? (typeof (pc as any).storage_capacity_gb === 'number' ? `${(pc as any).storage_capacity_gb} GB` : ''),
+            gpu: (pc as any).gpu ?? '',
+            os: (pc as any).os ?? '',
+            model: (pc as any).model ?? (pc as any).brand_model ?? '',
+          },
+        }
+      : {
+          tag: '',
+          status: 'ok' as PcStatus,
+          location: '',
+          saceNumber: '', // ✨ SACE
+          specs: { cpu: '', ram: '', storage: '', gpu: '', os: '', model: '' },
+        },
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    if (pc) {
+      const specs = (pc as any).specs
+        ? (pc as any).specs
+        : {
+            cpu: (pc as any).cpu ?? '',
+            ram: (pc as any).ram ?? (typeof (pc as any).ram_gb === 'number' ? String((pc as any).ram_gb) : ''),
+            storage: (pc as any).storage ?? (typeof (pc as any).storage_capacity_gb === 'number' ? `${(pc as any).storage_capacity_gb} GB` : ''),
+            gpu: (pc as any).gpu ?? '',
+            os: (pc as any).os ?? '',
+            model: (pc as any).model ?? (pc as any).brand_model ?? '',
+          };
+      reset({ 
+        tag: pc.tag ?? '', 
+        status: (pc.status as PcStatus) ?? 'ok', 
+        location: pc.location ?? '', 
+        saceNumber: (pc as any).saceNumber || '', // ✨ SACE
+        specs 
+      });
+      setSelectedAccessoryIds([]);
+    } else {
+      reset({ tag: '', status: 'ok' as PcStatus, location: '', specs: { cpu: '', ram: '', storage: '', gpu: '', os: '', model: '' } as any });
+      setSelectedAccessoryIds([]);
+    }
+  }, [open, pc, reset]);
+
+  useEffect(() => {
+    if (!open) return;
+    const load = async () => {
+      try {
+        const q = query(collection(db, 'accessories'));
+        const snapshot = await getDocs(q);
+        
+        // Agrupar accesorios por nombre para controlar stock
+        const stockMap = new Map<string, { total: number; available: number; assigned: string[] }>();
+        const list: Array<{ id: string; name: string; type: string; pcId?: string | null; isAssignedHere?: boolean }> = [];
+        
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data() as any;
+          const name = data.name || 'Sin nombre';
+          const type = data.type || 'otro';
+          const pcId = data.pcId || null;
+          const status = data.status || 'active';
+          
+          // Solo contar los que están en buen estado
+          if (!['lost', 'broken'].includes(status)) {
+            // Actualitzar mapa de stock
+            if (!stockMap.has(name)) {
+              stockMap.set(name, { total: 0, available: 0, assigned: [] });
+            }
+            const stock = stockMap.get(name)!;
+            stock.total++;
+            
+            if (!pcId || pcId === '') {
+              stock.available++;
+            } else if (pcId === pc?.id) {
+              stock.assigned.push(docSnap.id);
+            }
+            
+            // Afegir a la lista si está disponible o asignado a este PC
+            const isAssignedHere = pcId === pc?.id;
+            if (!pcId || pcId === '' || isAssignedHere) {
+              list.push({ id: docSnap.id, name, type, pcId, isAssignedHere });
+            }
+          }
+        });
+        
+        setAvailableAccessories(list);
+        setAccessoryStock(stockMap);
+        
+        if (pc) {
+          const preselected = list.filter((a) => a.pcId === pc.id).map((a) => a.id);
+          setSelectedAccessoryIds(preselected);
+        }
+      } catch (err) {
+        console.error('Error loading accessories:', err);
+      }
+    };
+    load();
+  }, [open, pc]);
+
+  const onSubmit = async (data: PcFormData) => {
+    try {
+      setIsSubmitting(true);
+
+      const parseNumber = (s?: string) => {
+        if (!s) return null;
+        const n = parseInt(String(s).replace(/[^0-9]/g, ''), 10);
+        return Number.isNaN(n) ? null : n;
+      };
+
+      const saveData: any = {
+        ...data,
+        cpu: data.specs.cpu || null,
+        ram_gb: parseNumber(data.specs.ram),
+        storage_capacity_gb: parseNumber(data.specs.storage),
+        brand_model: data.specs.model || null,
+        saceNumber: data.saceNumber?.trim() || null, // ✨ SACE (null si está vacío)
+        specs: data.specs,
+      };
+
+      if (pc) {
+        await setDoc(doc(db, 'pcs', pc.id), { ...saveData, updatedAt: new Date() }, { merge: true });
+
+        if (user) {
+          // Detectar si cambió el estado
+          let logMessage = `Edità la PC ${data.tag}`;
+          if (pc.status !== data.status) {
+            logMessage = `Canvi d'estat de ${pc.status} a ${data.status} - PC ${data.tag}`;
+          }
+          await logAction(user, 'PC_EDIT', logMessage, pc.id, data.tag);
+        }
+
+        const prevAssigned: string[] = availableAccessories.filter((a) => a.pcId === pc.id).map((a) => a.id);
+        const toAssign = selectedAccessoryIds.filter((id) => !prevAssigned.includes(id));
+        const toUnassign = prevAssigned.filter((id) => !selectedAccessoryIds.includes(id));
+
+        await Promise.all(toAssign.map(async (accId) => {
+          try { await updateDoc(doc(db, 'accessories', accId), { pcId: pc.id, status: 'active' }); } catch (e) { console.error('assign accessory error', e); }
+        }));
+        await Promise.all(toUnassign.map(async (accId) => {
+          try { await updateDoc(doc(db, 'accessories', accId), { pcId: null, status: 'spare' }); } catch (e) { console.error('unassign accessory error', e); }
+        }));
+
+        queryClient.invalidateQueries({ queryKey: ['pcs'] });
+        queryClient.invalidateQueries({ queryKey: ['pc-accessories'] });
+        queryClient.invalidateQueries({ queryKey: ['accessories'] });
+      } else {
+        const docRef = await addDoc(collection(db, 'pcs'), { ...saveData, createdAt: new Date(), updatedAt: new Date() });
+
+        (async () => {
+          try {
+            const { qrPath } = await generateAndUploadQr(docRef.id, data.tag);
+            await setDoc(doc(db, 'pcs', docRef.id), { qrPath }, { merge: true });
+          } catch (err) {
+            console.error('Error generando/subiendo QR en background:', err);
+          }
+        })();
+
+        if (user) {
+          await logAction(user, 'PC_CREATE', `Creà nova PC ${data.tag}`, docRef.id, data.tag);
+        }
+
+        if (selectedAccessoryIds.length > 0) {
+          await Promise.all(selectedAccessoryIds.map(async (accId) => {
+            try { await updateDoc(doc(db, 'accessories', accId), { pcId: docRef.id, status: 'active' }); } catch (e) { console.error('assign accessory error', e); }
+          }));
+        }
+
+        queryClient.invalidateQueries({ queryKey: ['pcs'] });
+        queryClient.invalidateQueries({ queryKey: ['pc-accessories'] });
+        queryClient.invalidateQueries({ queryKey: ['accessories'] });
+      }
+
+      onSuccess();
+      onClose();
+      reset();
+    } catch (error) {
+      console.error('Error al Desar PC:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 2 } }}>
+      <DialogTitle>{pc ? 'Editar PC' : 'Nuevo PC'}</DialogTitle>
+
+      <form onSubmit={handleSubmit(onSubmit)}>
+        <DialogContent>
+          <Box sx={{ display: 'grid', gap: 2 }}>
+            <Controller
+              name="tag"
+              control={control}
+              render={({ field }) => (
+                <TextField {...field} label="Tag" error={!!errors.tag} helperText={errors.tag?.message} fullWidth />
+              )}
+            />
+
+            <Controller
+              name="status"
+              control={control}
+              render={({ field }) => (
+                <FormControl error={!!errors.status} fullWidth>
+                  <InputLabel>Estado</InputLabel>
+                  <Select {...field} label="Estado">
+                    <MenuItem value="ok">Funcionando</MenuItem>
+                    <MenuItem value="maintenance">En Mantenimiento</MenuItem>
+                    <MenuItem value="down">Fuera de Servicio</MenuItem>
+                  </Select>
+                  {errors.status && <FormHelperText>{errors.status.message}</FormHelperText>}
+                </FormControl>
+              )}
+            />
+
+            <Controller
+              name="location"
+              control={control}
+              render={({ field }) => (
+                <TextField {...field} label="Ubicación" error={!!errors.location} helperText={errors.location?.message} fullWidth />
+              )}
+            />
+
+            {/* ✨ NUEVO CAMPO SACE */}
+            <Controller
+              name="saceNumber"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  label="Número SACE"
+                  placeholder="Número de serie de la Generalitat"
+                  helperText="Número de serie SACE asignado por la Generalitat (opcional)"
+                  fullWidth
+                  inputProps={{ style: { textTransform: 'uppercase' } }}
+                />
+              )}
+            />
+
+            <FormControl fullWidth>
+              <InputLabel id="components-label">Accesorios</InputLabel>
+              <Select
+                labelId="components-label"
+                multiple
+                value={selectedAccessoryIds}
+                onChange={(e) => {
+                  const newSelection = typeof e.target.value === 'string' ? (e.target.value as string).split(',') : (e.target.value as string[]);
+                  
+                  // Validar stock: agrupar por nombre de accesorio
+                  const selectionByName = new Map<string, string[]>();
+                  newSelection.forEach(id => {
+                    const acc = availableAccessories.find(a => a.id === id);
+                    if (acc) {
+                      if (!selectionByName.has(acc.name)) {
+                        selectionByName.set(acc.name, []);
+                      }
+                      selectionByName.get(acc.name)!.push(id);
+                    }
+                  });
+                  
+                  // Verificar que no se exceda el stock disponible
+                  const validSelection: string[] = [];
+                  selectionByName.forEach((ids, name) => {
+                    const stock = accessoryStock.get(name);
+                    if (stock) {
+                      const maxAllowed = stock.available + stock.assigned.length;
+                      validSelection.push(...ids.slice(0, maxAllowed));
+                    } else {
+                      validSelection.push(...ids);
+                    }
+                  });
+                  
+                  setSelectedAccessoryIds(validSelection);
+                }}
+                renderValue={(selected) => {
+                  const grouped = new Map<string, number>();
+                  (selected as string[]).forEach(id => {
+                    const acc = availableAccessories.find(a => a.id === id);
+                    if (acc) {
+                      grouped.set(acc.name, (grouped.get(acc.name) || 0) + 1);
+                    }
+                  });
+                  return Array.from(grouped.entries()).map(([name, count]) => `${name} (${count})`).join(', ');
+                }}
+              >
+                {(() => {
+                  // Agrupar accesorios por nombre para mostrar stock
+                  const groupedAccessories = new Map<string, typeof availableAccessories>();
+                  availableAccessories.forEach(acc => {
+                    if (!groupedAccessories.has(acc.name)) {
+                      groupedAccessories.set(acc.name, []);
+                    }
+                    groupedAccessories.get(acc.name)!.push(acc);
+                  });
+                  
+                  return Array.from(groupedAccessories.entries()).map(([name, accessories]) => {
+                    const stock = accessoryStock.get(name);
+                    const selectedCount = selectedAccessoryIds.filter(id => accessories.some(a => a.id === id)).length;
+                    const maxAllowed = stock ? stock.available + stock.assigned.length : accessories.length;
+                    const stockText = stock ? ` (${selectedCount}/${maxAllowed} disponibles)` : '';
+                    
+                    return accessories.map((acc) => {
+                      const isDisabled = selectedCount >= maxAllowed && !selectedAccessoryIds.includes(acc.id);
+                      return (
+                        <MenuItem key={acc.id} value={acc.id} disabled={isDisabled}>
+                          <Checkbox checked={selectedAccessoryIds.indexOf(acc.id) > -1} />
+                          <ListItemText 
+                            primary={`${acc.name}${stockText}`}
+                            secondary={acc.type}
+                          />
+                          {acc.isAssignedHere && <Chip label="Ya asignado" size="small" color="primary" sx={{ ml: 1 }} />}
+                        </MenuItem>
+                      );
+                    });
+                  }).flat();
+                })()}
+              </Select>
+            </FormControl>
+
+            <Box sx={{ mt: 2 }}>
+              <Controller name="specs.cpu" control={control} render={({ field }) => (
+                <TextField {...field} label="CPU" error={!!errors.specs?.cpu} helperText={errors.specs?.cpu?.message} fullWidth sx={{ mb: 2 }} />
+              )} />
+              <Controller name="specs.ram" control={control} render={({ field }) => (
+                <TextField {...field} label="RAM" error={!!errors.specs?.ram} helperText={errors.specs?.ram?.message} fullWidth sx={{ mb: 2 }} />
+              )} />
+              <Controller name="specs.storage" control={control} render={({ field }) => (
+                <TextField {...field} label="Almacenamiento" error={!!errors.specs?.storage} helperText={errors.specs?.storage?.message} fullWidth sx={{ mb: 2 }} />
+              )} />
+              <Controller name="specs.gpu" control={control} render={({ field }) => (
+                <TextField {...field} label="GPU (opcional)" error={!!errors.specs?.gpu} helperText={errors.specs?.gpu?.message} fullWidth sx={{ mb: 2 }} />
+              )} />
+              <Controller name="specs.os" control={control} render={({ field }) => (
+                <TextField {...field} label="Sistema Operativo" error={!!errors.specs?.os} helperText={errors.specs?.os?.message} fullWidth sx={{ mb: 2 }} />
+              )} />
+              <Controller name="specs.model" control={control} render={({ field }) => (
+                <TextField {...field} label="Modelo" error={!!errors.specs?.model} helperText={errors.specs?.model?.message} fullWidth />
+              )} />
+            </Box>
+          </Box>
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={onClose}>CancelÂ·lar</Button>
+          <Button variant="contained" type="submit" disabled={isSubmitting} startIcon={isSubmitting ? <CircularProgress size={20} /> : null}>
+            {pc ? 'Desar Canvis' : 'Crear PC'}
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+};
