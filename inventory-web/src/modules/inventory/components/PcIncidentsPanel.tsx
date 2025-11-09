@@ -28,12 +28,13 @@ import {
   CheckCircle as CheckCircleIcon,
 } from '@mui/icons-material';
 import type { Incident, IncidentStatus, IncidentPriority } from '../../../shared/types';
-import { createIncident, getIncidents, resolveIncident, updateIncident, addIncidentComment, toggleMeToo } from '../../../services/incidents';
+import { createIncident, getIncidents, resolveIncident, updateIncident, addIncidentComment, toggleMeToo, addIncidentAttachment } from '../../../services/incidents';
 import { getCurrentUserProfile } from '../../../services/users';
 import { useAuth } from '../../auth/useAuth';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { toDate } from '../../../utils/dates';
+import { useGoogleDrive } from '../../../hooks/useGoogleDrive';
 
 // Mapeos para etiquetas y colores (similar a AssetIncidentsPage)
 const STATUS_LABELS: Record<IncidentStatus, string> = {
@@ -79,9 +80,11 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [newIncident, setNewIncident] = useState({ title: '', description: '', priority: 'medium' as IncidentPriority });
+  const [newIncidentFile, setNewIncidentFile] = useState<File | null>(null);
   const [userNames, setUserNames] = useState<Record<string, string>>({});
 
   const isTechnician = user?.role === 'admin' || user?.role === 'teacher';
+  useGoogleDrive(createDialogOpen);
 
   const loadIncidents = async () => {
     try {
@@ -136,7 +139,7 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
   const handleCreate = async () => {
     if (!user || !newIncident.title) return;
     try {
-      await createIncident({
+      const createdIncident = await createIncident({
         pcId,
         title: newIncident.title,
         description: newIncident.description,
@@ -151,8 +154,19 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
         reportedByEmail: user.email,
         attachments: [],
       });
+
+      // Subir foto si existe
+      if (newIncidentFile) {
+        try {
+          await addIncidentAttachment(createdIncident.id, newIncidentFile, pcId);
+        } catch (uploadError) {
+          console.error('Error pujant foto:', uploadError);
+        }
+      }
+
       setCreateDialogOpen(false);
       setNewIncident({ title: '', description: '', priority: 'medium' });
+      setNewIncidentFile(null);
       loadIncidents();
     } catch (e) {
       console.error('Error creant incidència PC:', e);
@@ -300,6 +314,32 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
             <TextField select label="Prioritat" value={newIncident.priority} onChange={e => setNewIncident(prev => ({ ...prev, priority: e.target.value as IncidentPriority }))} fullWidth>
               {(Object.keys(PRIORITY_LABELS) as IncidentPriority[]).map(p => <MenuItem key={p} value={p}>{PRIORITY_LABELS[p]}</MenuItem>)}
             </TextField>
+
+            {/* Subir foto */}
+            <Box>
+              <input
+                accept="image/*"
+                hidden
+                id="incident-photo"
+                type="file"
+                onChange={(e) => setNewIncidentFile(e.target.files?.[0] || null)}
+              />
+              <label htmlFor="incident-photo">
+                <Button variant="outlined" component="span" fullWidth>
+                  {newIncidentFile ? newIncidentFile.name : 'Pujar Foto (opcional)'}
+                </Button>
+              </label>
+              {newIncidentFile && (
+                <Button
+                  color="error"
+                  onClick={() => setNewIncidentFile(null)}
+                  sx={{ mt: 1 }}
+                  fullWidth
+                >
+                  Eliminar foto
+                </Button>
+              )}
+            </Box>
           </Stack>
         </DialogContent>
         <DialogActions>
