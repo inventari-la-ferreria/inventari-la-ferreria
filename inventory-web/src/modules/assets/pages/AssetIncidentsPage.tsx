@@ -32,6 +32,8 @@ import { listAssetIncidents, createAssetIncident, assignIncident, resolveInciden
 import { getAsset } from '../../../services/assets';
 import { getCurrentUserProfile } from '../../../services/users';
 import { useAuth } from '../../auth/useAuth';
+import { useNavigate } from 'react-router-dom';
+import { useEffect as useEffectPermission } from 'react';
 
 const STATE_LABELS: Record<AssetIncidentState, string> = {
   OPEN: 'Oberta',
@@ -63,6 +65,7 @@ const PRIORITY_COLORS: Record<AssetIncidentPriority, 'default' | 'primary' | 'wa
 
 export default function AssetIncidentsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [incidents, setIncidents] = useState<AssetIncident[]>([]);
   const [loading, setLoading] = useState(false);
   const [stateFilter, setStateFilter] = useState<AssetIncidentState[]>([]);
@@ -75,6 +78,19 @@ export default function AssetIncidentsPage() {
   const [userNames, setUserNames] = useState<Record<string, string>>({});
 
   const isTechnician = user?.role === 'admin' || user?.role === 'teacher';
+
+  // Verificar permisos de acceso
+  useEffectPermission(() => {
+    if (user && (user.role === 'student' || user.role === 'intern')) {
+      // Redirigir a dashboard si no tiene permisos
+      navigate('/');
+    }
+  }, [user, navigate]);
+
+  // Bloquear renderizado si no tiene permisos
+  if (!user || user.role === 'student' || user.role === 'intern') {
+    return null;
+  }
 
   const loadIncidents = async () => {
     try {

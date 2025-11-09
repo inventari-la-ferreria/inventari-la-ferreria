@@ -225,7 +225,7 @@ export default function AssetDetailPage() {
           <Tab label="General" />
           <Tab label="Especificacions" />
           <Tab label="Xarxa" />
-          <Tab label="Incidències" />
+          {user && user.role !== 'student' && user.role !== 'intern' && <Tab label="Incidències" />}
           <Tab label="Registre" />
         </Tabs>
         <Divider />
@@ -483,7 +483,7 @@ export default function AssetDetailPage() {
         )}
 
         {/* Tab Incidències */}
-        {tabValue === 3 && (
+  {tabValue === 3 && user && user.role !== 'student' && user.role !== 'intern' && (
           <Box p={3}>
             {/* Botón para crear nueva incidencia */}
             {canEdit && (

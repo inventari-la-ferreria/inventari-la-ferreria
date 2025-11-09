@@ -55,17 +55,17 @@ export const Layout = () => {
       // Dashboard principal
       { text: 'Tauler', icon: <Dashboard />, path: '/', roles: ['student', 'teacher', 'admin', 'intern'] },
       
-      // Sección PCs y su analítica
-      { text: 'PCs', icon: <Computer />, path: '/pcs', roles: ['student', 'teacher', 'admin', 'intern'] },
-      { text: 'Analítica PCs', icon: <Analytics />, path: '/analytics', roles: ['admin', 'teacher'] },
+  // Sección PCs y su analítica
+  { text: 'PCs', icon: <Computer />, path: '/pcs', roles: ['student', 'teacher', 'admin', 'intern'] },
+  { text: 'Analítica PCs', icon: <Analytics />, path: '/analytics', roles: ['admin', 'teacher'] },
       
-      // Sección Dispositius y sus estadísticas
-      { text: 'Dispositius', icon: <Computer />, path: '/assets', roles: ['student', 'teacher', 'admin', 'intern'] },
-      { text: 'Estadístiques Dispositius', icon: <BarChart />, path: '/stats', roles: ['admin', 'teacher'] },
+  // Sección Dispositius y sus estadísticas
+  { text: 'Dispositius', icon: <Computer />, path: '/assets', roles: ['student', 'teacher', 'admin', 'intern'] },
+  { text: 'Estadístiques Dispositius', icon: <BarChart />, path: '/stats', roles: ['admin', 'teacher'] },
       
-      // Sección Incidències
-      { text: 'Incidències Assets', icon: <BugReport />, path: '/asset-incidents', roles: ['student', 'teacher', 'admin', 'intern'] },
-      { text: 'Totes les Incidències', icon: <BugReport />, path: '/incidents', roles: ['admin', 'teacher'] },
+  // Sección Incidències (STUDENT no ve incidències de dispositius, INTERN no ve cap incidència)
+  { text: 'Incidències Assets', icon: <BugReport />, path: '/asset-incidents', roles: ['teacher', 'admin'] },
+  { text: 'Totes les Incidències', icon: <BugReport />, path: '/incidents', roles: ['admin', 'teacher'] },
       
       // Accesorios
       { text: 'Accessoris', icon: <Build />, path: '/accesorios', roles: ['teacher', 'admin', 'intern'] },
