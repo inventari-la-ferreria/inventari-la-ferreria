@@ -346,11 +346,12 @@ export const uploadToDrive = async (
       }
 
       // Generar URL de vista directa para imágenes
-      const directImageUrl = `https://drive.google.com/thumbnail?id=${result.id}&sz=w1000`;
+      // Usar uc?export=view que funciona públicamente sin autenticación
+      const directImageUrl = `https://drive.google.com/uc?export=view&id=${result.id}`;
 
       return {
         fileId: result.id,
-        fileUrl: directImageUrl, // Usar URL de thumbnail/preview en lugar de webViewLink
+        fileUrl: directImageUrl, // Usar URL pública directa
         webViewLink: result.webViewLink, // Para abrir en Google Drive
       };
     } catch (error) {

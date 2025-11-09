@@ -83,6 +83,8 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
   const [newIncident, setNewIncident] = useState({ title: '', description: '', priority: 'medium' as IncidentPriority });
   const [newIncidentFile, setNewIncidentFile] = useState<File | null>(null);
   const [userNames, setUserNames] = useState<Record<string, string>>({});
+  const [imageLoading, setImageLoading] = useState<Record<string, boolean>>({});
+  const [imageError, setImageError] = useState<Record<string, boolean>>({});
 
   const isTechnician = user?.role === 'admin' || user?.role === 'teacher';
   useGoogleDrive(createDialogOpen);
@@ -406,30 +408,78 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
               {selectedIncident.attachments && selectedIncident.attachments.length > 0 && (
                 <Box>
                   <Typography variant="subtitle2" gutterBottom>Imatges adjuntes</Typography>
-                  <Stack direction="row" spacing={2} flexWrap="wrap">
+                  <Stack spacing={2}>
                     {selectedIncident.attachments.map((attachment) => (
                       <Box
                         key={attachment.id}
-                        component="a"
-                        href={attachment.webViewLink || attachment.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         sx={{
-                          display: 'block',
-                          maxWidth: 200,
+                          position: 'relative',
+                          width: '100%',
+                          borderRadius: 2,
+                          overflow: 'hidden',
                           border: '1px solid',
                           borderColor: 'divider',
-                          borderRadius: 1,
-                          overflow: 'hidden',
-                          '&:hover': { opacity: 0.8 }
+                          backgroundColor: 'background.paper',
                         }}
                       >
-                        <Box
-                          component="img"
-                          src={attachment.fileUrl}
-                          alt={attachment.fileName}
-                          sx={{ width: '100%', height: 'auto', display: 'block' }}
-                        />
+                        {/* Loading spinner */}
+                        {(imageLoading[attachment.id] !== false) && !imageError[attachment.id] && (
+                          <Box
+                            sx={{
+                              position: 'absolute',
+                              top: '50%',
+                              left: '50%',
+                              transform: 'translate(-50%, -50%)',
+                              zIndex: 1,
+                            }}
+                          >
+                            <CircularProgress />
+                          </Box>
+                        )}
+
+                        {/* Imagen */}
+                        {!imageError[attachment.id] ? (
+                          <Box
+                            component="img"
+                            src={`https://drive.google.com/thumbnail?id=${attachment.fileId}&sz=w1000`}
+                            alt={attachment.fileName}
+                            onLoad={() => setImageLoading(prev => ({ ...prev, [attachment.id]: false }))}
+                            onError={() => {
+                              setImageLoading(prev => ({ ...prev, [attachment.id]: false }));
+                              setImageError(prev => ({ ...prev, [attachment.id]: true }));
+                            }}
+                            sx={{
+                              width: '100%',
+                              maxHeight: 500,
+                              objectFit: 'contain',
+                              display: imageLoading[attachment.id] !== false ? 'none' : 'block',
+                              cursor: 'pointer',
+                            }}
+                            onClick={() => window.open(`https://drive.google.com/file/d/${attachment.fileId}/view`, '_blank')}
+                          />
+                        ) : (
+                          <Box
+                            sx={{
+                              width: '100%',
+                              height: 200,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: 'action.hover',
+                            }}
+                          >
+                            <Typography color="text.secondary">
+                              Error carregant la imatge
+                            </Typography>
+                          </Box>
+                        )}
+
+                        {/* Nombre del archivo */}
+                        <Box sx={{ p: 1, backgroundColor: 'action.hover' }}>
+                          <Typography variant="caption" color="text.secondary">
+                            {attachment.fileName}
+                          </Typography>
+                        </Box>
                       </Box>
                     ))}
                   </Stack>
