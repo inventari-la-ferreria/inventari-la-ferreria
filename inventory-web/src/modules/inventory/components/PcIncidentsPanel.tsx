@@ -29,6 +29,7 @@ import {
 } from '@mui/icons-material';
 import type { Incident, IncidentStatus, IncidentPriority } from '../../../shared/types';
 import { createIncident, getIncidents, resolveIncident, updateIncident, addIncidentComment, toggleMeToo } from '../../../services/incidents';
+import { getCurrentUserProfile } from '../../../services/users';
 import { useAuth } from '../../auth/useAuth';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -78,6 +79,7 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [newIncident, setNewIncident] = useState({ title: '', description: '', priority: 'medium' as IncidentPriority });
+  const [userNames, setUserNames] = useState<Record<string, string>>({});
 
   const isTechnician = user?.role === 'admin' || user?.role === 'teacher';
 
@@ -96,6 +98,25 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
         resolvedAt: i.resolvedAt ? toDate(i.resolvedAt) : undefined,
       }));
       setIncidents(filtered);
+
+      // Cargar nombres de usuarios para 'assignedTo' y 'createdBy'
+      const userIds = new Set<string>();
+      filtered.forEach((inc) => {
+        if (inc.createdBy) userIds.add(inc.createdBy);
+        if (inc.assignedTo) userIds.add(inc.assignedTo);
+      });
+      const namesMap: Record<string, string> = {};
+      await Promise.all(
+        Array.from(userIds).map(async (uid) => {
+          try {
+            const profile = await getCurrentUserProfile(uid);
+            if (profile) namesMap[uid] = profile.displayName || profile.email;
+          } catch (e) {
+            namesMap[uid] = uid;
+          }
+        })
+      );
+      setUserNames(namesMap);
     } catch (err) {
       console.error('Error carregant incidències PC:', err);
     } finally {
@@ -242,8 +263,8 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
                     <TableCell>
                       <Chip label={PRIORITY_LABELS[incident.priority]} color={PRIORITY_COLORS[incident.priority]} size="small" />
                     </TableCell>
-                    <TableCell>{incident.reportedByName || incident.reportedByEmail || incident.createdBy}</TableCell>
-                    <TableCell>{incident.assignedTo ? incident.assignedTo : '-'}</TableCell>
+                    <TableCell>{incident.reportedByName || incident.reportedByEmail || userNames[incident.createdBy] || incident.createdBy}</TableCell>
+                    <TableCell>{incident.assignedTo ? (userNames[incident.assignedTo] || incident.assignedTo) : '-'}</TableCell>
                     <TableCell>
                       <Stack direction="row" spacing={1}>
                         <IconButton size="small" title="Veure detalls" onClick={() => { setSelectedIncident(incident); setDetailDialogOpen(true); }}>
