@@ -282,3 +282,85 @@ Este proyecto es **propietario (source-available)**. El uso, descarga, modificac
 - **Autorizado actualmente**: Institut La Ferreria (uso interno y adaptación).
 - **Terceros**: deben solicitar permiso a **asmx24galvear1@inslaferreria.cat**.
 - Consulta el archivo `LICENSE` para los términos completos.
+INVENTARI INS LA FERRERIA — LICENCIA PROPIETARIA (SOURCE-AVAILABLE)
+Versión 1.0 — 9 de noviembre de 2025
+
+© 2025 Gerard Alvear Porras. Todos los derechos reservados.
+Contacto: asmx24galvear1@inslaferreria.cat
+
+IMPORTANTE: Esta NO es una licencia de código abierto. El código fuente es visible
+(“source-available”) pero su uso, copia, modificación, distribución y despliegue
+están restringidos por los términos que siguen.
+
+1. DEFINICIONES
+1.1 “Software”: el conjunto de archivos de código fuente, binarios, artefactos,
+     documentación y recursos incluidos en el repositorio “Inventari INS La Ferreria”.
+1.2 “Titular”: Gerard Alvear Porras, titular de los derechos de autor del Software.
+1.3 “Entidad Autorizada”: organización/persona expresamente autorizada por el Titular
+     por escrito para usar el Software conforme a esta licencia. Ver Apéndice A.
+1.4 “Uso Interno”: uso dentro de la organización de la Entidad Autorizada para fines
+     educativos/operativos propios, sin poner el Software a disposición del público
+     ni de terceros no autorizados.
+
+2. CONCESIÓN DE LICENCIA A LA ENTIDAD AUTORIZADA
+2.1 El Titular concede a cada Entidad Autorizada una licencia, no exclusiva, no
+     transferible y revocable para:
+     (a) Descargar y conservar copias del Software.
+     (b) Instalar y ejecutar el Software para Uso Interno.
+     (c) Modificar el Software exclusivamente para adaptar su uso interno.
+2.2 Queda terminantemente prohibido a la Entidad Autorizada:
+     (a) Redistribuir, sublicenciar, revender, publicar o poner a disposición de
+         terceros el Software o trabajos derivados (incluyendo repos públicos).
+     (b) Prestar servicios a terceros basados en el Software sin permiso escrito.
+     (c) Eliminar avisos de copyright, autoría o licencia.
+2.3 La Entidad Autorizada deberá implementar medidas razonables para evitar el
+     acceso de terceros no autorizados al Software o a sus derivados.
+
+3. TERCEROS (NO AUTORIZADOS)
+3.1 Cualquier persona u organización distinta de las listadas en el Apéndice A NO
+     está autorizada a usar, copiar, descargar, compilar, desplegar, modificar o
+     distribuir el Software, salvo permiso previo y por escrito del Titular.
+3.2 Las solicitudes de autorización deberán dirigirse a: asmx24galvear1@inslaferreria.cat
+
+4. PROPIEDAD INTELECTUAL Y ATRIBUCIÓN
+4.1 El Software es propiedad exclusiva del Titular y está protegido por las leyes de
+     propiedad intelectual aplicables.
+4.2 No se concede ningún derecho o licencia implícita más allá de lo expresamente
+     establecido en este documento.
+4.3 Cualquier uso permitido deberá mantener las notas de copyright, autoría y licencia.
+
+5. CONFIDENCIALIDAD
+5.1 La Entidad Autorizada se compromete a tratar el código fuente y la documentación
+     como información confidencial y a no divulgarla a terceros no autorizados.
+
+6. VIGENCIA Y TERMINACIÓN
+6.1 Esta licencia entra en vigor en la fecha indicada arriba y permanece vigente hasta
+     su terminación.
+6.2 El incumplimiento de cualquiera de sus términos conllevará la terminación automática.
+6.3 Tras la terminación, la Entidad Autorizada deberá cesar todo uso y eliminar copias
+     del Software, salvo obligación legal de conservación.
+
+7. AUSENCIA DE GARANTÍA; LIMITACIÓN DE RESPONSABILIDAD
+7.1 EL SOFTWARE SE PROPORCIONA “TAL CUAL”, SIN GARANTÍAS DE NINGÚN TIPO, EXPRESAS
+     O IMPLÍCITAS, INCLUYENDO, SIN LIMITACIÓN, GARANTÍAS DE COMERCIABILIDAD, IDONEIDAD
+     PARA UN PROPÓSITO PARTICULAR Y NO INFRACCIÓN.
+7.2 EN NINGÚN CASO EL TITULAR SERÁ RESPONSABLE DE DAÑOS DIRECTOS, INDIRECTOS, INCIDENTALES,
+     ESPECIALES, EJEMPLARES O CONSECUENTES, INCLUIDA PÉRDIDA DE DATOS O BENEFICIOS, DERIVADOS
+     DEL USO O IMPOSIBILIDAD DE USO DEL SOFTWARE, AUN CUANDO HAYA SIDO ADVERTIDO DE ELLO.
+
+8. MISCELÁNEA
+8.1 Ley aplicable y jurisdicción: España. Las partes se someten a los juzgados y
+     tribunales de Barcelona, salvo norma imperativa en contrario.
+8.2 Si alguna cláusula resultara inválida, el resto permanecerá en vigor.
+8.3 Esta licencia sólo podrá modificarse por escrito y con la firma del Titular.
+
+9. CONTACTO Y NUEVAS AUTORIZACIONES
+9.1 Para solicitar autorización o resolver dudas sobre el alcance de esta licencia,
+     escribir a: asmx24galvear1@inslaferreria.cat
+
+APÉNDICE A — ENTIDADES AUTORIZADAS (a fecha de esta versión)
+- Institut La Ferreria (IES La Ferreria)
+  Uso permitido: descarga, uso interno y adaptación para fines educativos/operativos internos.
+  Prohibida la redistribución pública y la prestación de servicios a terceros sin permiso escrito.
+
+FIN DE LA LICENCIA
