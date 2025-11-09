@@ -236,7 +236,8 @@ export interface IncidentAttachment {
   id: string;
   incidentId: string;
   fileId: string;  // ID en Google Drive
-  fileUrl: string; // URL de Google Drive
+  fileUrl: string; // URL directa de imagen (thumbnail)
+  webViewLink?: string; // URL para abrir en Google Drive
   fileName: string;
   fileType: string;
   uploadedBy: string;

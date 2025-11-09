@@ -1,6 +1,7 @@
 interface UploadFileResponse {
   fileId: string;
   fileUrl: string;
+  webViewLink?: string; // URL para abrir en Google Drive
 }
 
 const FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
@@ -312,7 +313,7 @@ export const uploadToDrive = async (
 
       const uploadAccessToken = await getAccessToken();
       const uploadResponse = await fetch(
-        'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',
+        'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink,webContentLink,thumbnailLink',
         {
           method: 'POST',
           headers: { Authorization: `Bearer ${uploadAccessToken}` },
@@ -327,7 +328,7 @@ export const uploadToDrive = async (
       }
 
       const result = await uploadResponse.json();
-      if (!result.id || !result.webViewLink) {
+      if (!result.id) {
         throw new Error('Error en obtener la informaci�n del archivo subido');
       }
 
@@ -344,9 +345,13 @@ export const uploadToDrive = async (
         // no fatal: devolvemos el enlace igual
       }
 
+      // Generar URL de vista directa para imágenes
+      const directImageUrl = `https://drive.google.com/thumbnail?id=${result.id}&sz=w1000`;
+
       return {
         fileId: result.id,
-        fileUrl: result.webViewLink,
+        fileUrl: directImageUrl, // Usar URL de thumbnail/preview en lugar de webViewLink
+        webViewLink: result.webViewLink, // Para abrir en Google Drive
       };
     } catch (error) {
       console.error('Error en gestionar la carpeta/subida en Drive:', error);

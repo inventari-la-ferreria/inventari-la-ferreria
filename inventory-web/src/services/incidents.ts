@@ -121,22 +121,40 @@ export const addIncidentAttachment = async (
   pcId: string
 ): Promise<{ fileId: string; fileUrl: string }> => {
   try {
+    console.log('📤 addIncidentAttachment - Iniciant pujada:', { incidentId, pcId, fileName: file.name });
+    
     // 1. Pujar archivo a Google Drive usando como nombre el ID de la incidencia
-    const { fileId, fileUrl } = await uploadToDrive(file, pcId, incidentId);
+    const { fileId, fileUrl, webViewLink } = await uploadToDrive(file, pcId, incidentId);
+    console.log('✅ Fitxer pujat a Drive:', { fileId, fileUrl, webViewLink });
 
-    // 2. Actualitzar el documento de la incidencia para añadir imageUrl y driveFileId
+    // 2. Crear objeto de attachment
+    const attachment: IncidentAttachment = {
+      id: crypto.randomUUID(),
+      incidentId,
+      fileId,
+      fileUrl, // URL directa de la imagen (thumbnail)
+      webViewLink, // URL para abrir en Google Drive
+      fileName: file.name,
+      fileType: file.type,
+      uploadedBy: 'current-user', // TODO: obtener del auth context
+      uploadedAt: new Date()
+    };
+
+    // 3. Actualitzar el documento de la incidencia para añadir imageUrl, driveFileId y el attachment al array
     const incidentRef = doc(db, `pcs/${pcId}/incidents`, incidentId);
     await updateDoc(incidentRef, {
       imageUrl: fileUrl,
       driveFileId: fileId,
+      attachments: arrayUnion(attachment),
       updatedAt: new Date()
     });
+    console.log('✅ Incident actualitzat amb attachment');
 
-    // 3. Devolver info básica
+    // 4. Devolver info básica
     return { fileId, fileUrl };
   } catch (error) {
-    console.error('Error en afegir l\'adjunt:', error);
-    throw new Error('Error en afegir l\'adjunt');
+    console.error('❌ Error en afegir l\'adjunt:', error);
+    throw error;
   }
 };
 

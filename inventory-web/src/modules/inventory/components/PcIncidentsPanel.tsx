@@ -140,6 +140,7 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
   const handleCreate = async () => {
     if (!user || !newIncident.title) return;
     try {
+      console.log('📝 Creant incidència amb foto:', newIncidentFile?.name);
       const createdIncident = await createIncident({
         pcId,
         title: newIncident.title,
@@ -155,13 +156,17 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
         reportedByEmail: user.email,
         attachments: [],
       });
+      console.log('✅ Incidència creada amb ID:', createdIncident.id);
 
       // Subir foto si existe
       if (newIncidentFile) {
+        console.log('📤 Pujant foto a Google Drive...');
         try {
           await addIncidentAttachment(createdIncident.id, newIncidentFile, pcId);
+          console.log('✅ Foto pujada correctament');
         } catch (uploadError) {
-          console.error('Error pujant foto:', uploadError);
+          console.error('❌ Error pujant foto:', uploadError);
+          alert('Error al pujar la foto: ' + uploadError);
         }
       }
 
@@ -406,7 +411,7 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
                       <Box
                         key={attachment.id}
                         component="a"
-                        href={attachment.fileUrl}
+                        href={attachment.webViewLink || attachment.fileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         sx={{
