@@ -221,28 +221,59 @@ export const AdminPage = () => {
   });
 
   const handleResetDB = async () => {
-    if (!confirm('?? ATENCI�! Aix� eliminar� TOTES les dades de la base de dades. �s irreversible. Continuar?')) return;
+    if (!confirm('⚠️ ATENCIÓ! Això eliminarà TOTES les dades de la base de dades EXCEPTE els usuaris. És irreversible. Vols continuar?')) return;
     setIsClearing(true);
     try {
       const db = getFirestore();
-      // Col�leccions a buidar
-      const collections = ['pcs', 'components', 'accessories', 'logs'];
 
-      for (const collName of collections) {
-        const snap = await getDocs(collection(db, collName));
-        for (const docSnap of snap.docs) {
-          // Eliminar subcol�leccions si existeixen
-          if (collName === 'pcs') {
-            const incSnap = await getDocs(collection(db, `pcs/${docSnap.id}/incidents`));
-            for (const inc of incSnap.docs) {
-              await deleteDoc(inc.ref);
-            }
+      // Helper per buidar una col·lecció sencera (en blocs)
+      const deleteCollection = async (name: string) => {
+        const snap = await getDocs(collection(db, name));
+        for (const d of snap.docs) {
+          await deleteDoc(d.ref);
+        }
+      };
+
+      // Buidar col·leccions top-level (excepte 'users')
+      const topLevelCollections = [
+        // Inventari clàssic
+        'pcs', 'components', 'accessories',
+        // Inventari modern d'actius i incidències
+        'assets', 'asset_incidents',
+        // Altres dades relacionades
+        'assignments', 'accessories_deleted',
+        // Registres i accions
+        'logs', 'actions', 'actions_log', 'actions_log_assets',
+      ];
+
+      // Primer, eliminar subcol·leccions conegudes
+      // - Incidències dins de pcs/components/accessories
+      for (const collName of ['pcs', 'components', 'accessories']) {
+        const parentSnap = await getDocs(collection(db, collName));
+        for (const p of parentSnap.docs) {
+          const incSnap = await getDocs(collection(db, `${collName}/${p.id}/incidents`));
+          for (const inc of incSnap.docs) {
+            await deleteDoc(inc.ref);
           }
-          await deleteDoc(docSnap.ref);
         }
       }
 
-      alert('Base de dades buidada correctament');
+      // - Comentaris dins de asset_incidents
+      const incidentsSnap = await getDocs(collection(db, 'asset_incidents'));
+      for (const i of incidentsSnap.docs) {
+        const commentsSnap = await getDocs(collection(db, `asset_incidents/${i.id}/comments`));
+        for (const c of commentsSnap.docs) {
+          await deleteDoc(c.ref);
+        }
+      }
+
+      // Ara, eliminar documents de les col·leccions top-level
+      for (const name of topLevelCollections) {
+        // No eliminar si no existeix; getDocs retornarà 0
+        await deleteCollection(name);
+      }
+
+      alert('Base de dades buidada correctament (excepte Usuaris)');
       setClearDbDialogOpen(false);
       usersQuery.refetch();
       actionsQuery.refetch();
