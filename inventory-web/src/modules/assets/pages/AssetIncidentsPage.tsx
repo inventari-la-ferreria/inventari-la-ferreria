@@ -73,6 +73,7 @@ export default function AssetIncidentsPage() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [resolveDialogOpen, setResolveDialogOpen] = useState(false);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [selectedIncident, setSelectedIncident] = useState<AssetIncident | null>(null);
   const [assetNames, setAssetNames] = useState<Record<string, string>>({});
   const [userNames, setUserNames] = useState<Record<string, string>>({});
@@ -311,8 +312,11 @@ export default function AssetIncidentsPage() {
                       <Stack direction="row" spacing={1}>
                         <IconButton 
                           size="small" 
-                          title="Veure detalls del dispositiu"
-                          onClick={() => navigate(`/assets/${incident.assetId}`)}
+                          title="Veure detalls de la incidència"
+                          onClick={() => {
+                            setSelectedIncident(incident);
+                            setDetailsDialogOpen(true);
+                          }}
                         >
                           <VisibilityIcon fontSize="small" />
                         </IconButton>
@@ -387,6 +391,149 @@ export default function AssetIncidentsPage() {
         onClose={() => setResolveDialogOpen(false)}
         onResolve={handleResolve}
       />
+
+      {/* Diàleg detalls incidència */}
+      <Dialog 
+        open={detailsDialogOpen} 
+        onClose={() => setDetailsDialogOpen(false)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>Detalls de la Incidència</DialogTitle>
+        <DialogContent>
+          {selectedIncident && (
+            <Stack spacing={2} sx={{ mt: 1 }}>
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary">
+                  Títol
+                </Typography>
+                <Typography variant="body1" fontWeight="medium">
+                  {selectedIncident.title}
+                </Typography>
+              </Box>
+
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary">
+                  Descripció
+                </Typography>
+                <Typography variant="body1">
+                  {selectedIncident.description}
+                </Typography>
+              </Box>
+
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary">
+                  Dispositiu
+                </Typography>
+                <Typography variant="body1">
+                  {assetNames[selectedIncident.assetId] || selectedIncident.assetId}
+                </Typography>
+              </Box>
+
+              <Stack direction="row" spacing={2}>
+                <Box flex={1}>
+                  <Typography variant="subtitle2" color="text.secondary">
+                    Estat
+                  </Typography>
+                  <Chip
+                    label={STATE_LABELS[selectedIncident.state]}
+                    color={STATE_COLORS[selectedIncident.state]}
+                    size="small"
+                    sx={{ mt: 0.5 }}
+                  />
+                </Box>
+
+                <Box flex={1}>
+                  <Typography variant="subtitle2" color="text.secondary">
+                    Prioritat
+                  </Typography>
+                  <Chip
+                    label={PRIORITY_LABELS[selectedIncident.priority]}
+                    color={PRIORITY_COLORS[selectedIncident.priority]}
+                    size="small"
+                    sx={{ mt: 0.5 }}
+                  />
+                </Box>
+              </Stack>
+
+              <Stack direction="row" spacing={2}>
+                <Box flex={1}>
+                  <Typography variant="subtitle2" color="text.secondary">
+                    Reportat per
+                  </Typography>
+                  <Typography variant="body1">
+                    {userNames[selectedIncident.reportedBy] || selectedIncident.reportedBy}
+                  </Typography>
+                </Box>
+
+                <Box flex={1}>
+                  <Typography variant="subtitle2" color="text.secondary">
+                    Assignat a
+                  </Typography>
+                  <Typography variant="body1">
+                    {selectedIncident.assignedTo 
+                      ? (userNames[selectedIncident.assignedTo] || selectedIncident.assignedTo)
+                      : '-'}
+                  </Typography>
+                </Box>
+              </Stack>
+
+              <Stack direction="row" spacing={2}>
+                <Box flex={1}>
+                  <Typography variant="subtitle2" color="text.secondary">
+                    Data de creació
+                  </Typography>
+                  <Typography variant="body2">
+                    {selectedIncident.createdAt?.toLocaleString('ca-ES') || '-'}
+                  </Typography>
+                </Box>
+
+                <Box flex={1}>
+                  <Typography variant="subtitle2" color="text.secondary">
+                    Última actualització
+                  </Typography>
+                  <Typography variant="body2">
+                    {selectedIncident.updatedAt?.toLocaleString('ca-ES') || '-'}
+                  </Typography>
+                </Box>
+              </Stack>
+
+              {selectedIncident.resolvedAt && (
+                <Box>
+                  <Typography variant="subtitle2" color="text.secondary">
+                    Data de resolució
+                  </Typography>
+                  <Typography variant="body2">
+                    {selectedIncident.resolvedAt.toLocaleString('ca-ES')}
+                  </Typography>
+                </Box>
+              )}
+
+              {selectedIncident.resolution && (
+                <Box>
+                  <Typography variant="subtitle2" color="text.secondary">
+                    Resolució
+                  </Typography>
+                  <Typography variant="body1">
+                    {selectedIncident.resolution}
+                  </Typography>
+                </Box>
+              )}
+
+              <Button
+                variant="outlined"
+                onClick={() => navigate(`/assets/${selectedIncident.assetId}`)}
+                sx={{ mt: 1 }}
+              >
+                Veure Dispositiu
+              </Button>
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDetailsDialogOpen(false)}>Tancar</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
