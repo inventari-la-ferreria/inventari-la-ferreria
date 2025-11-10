@@ -43,11 +43,37 @@ function docToAsset(docSnap: DocumentSnapshot): Asset | null {
 
 /**
  * Converteix Asset a dades de Firestore (converteix Date a Timestamp)
+ * i elimina camps undefined
  */
 function assetToFirestore(asset: Partial<Asset>) {
   const { id, createdAt, updatedAt, ...rest } = asset;
+  
+  // Eliminar camps undefined recursivament
+  const cleanObject = (obj: any): any => {
+    if (obj === null || obj === undefined) return undefined;
+    if (typeof obj !== 'object') return obj;
+    if (Array.isArray(obj)) return obj.map(cleanObject).filter(v => v !== undefined);
+    
+    return Object.entries(obj).reduce((acc, [key, value]) => {
+      if (value === undefined) return acc;
+      
+      if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+        const cleaned = cleanObject(value);
+        if (Object.keys(cleaned).length > 0) {
+          acc[key] = cleaned;
+        }
+      } else if (value !== undefined) {
+        acc[key] = value;
+      }
+      
+      return acc;
+    }, {} as any);
+  };
+  
+  const cleaned = cleanObject(rest);
+  
   return {
-    ...rest,
+    ...cleaned,
     ...(createdAt && { createdAt: Timestamp.fromDate(createdAt) }),
     ...(updatedAt && { updatedAt: Timestamp.fromDate(updatedAt) }),
   };
