@@ -412,9 +412,19 @@ function CreateIncidentDialog({ open, onClose, onSuccess }: CreateIncidentDialog
 
     try {
       setLoading(true);
+      
+      // Buscar el activo por SACE ID o ID de Firestore
+      const asset = await getAsset(formData.assetId);
+      
+      if (!asset) {
+        alert(`No s'ha trobat cap dispositiu amb l'ID "${formData.assetId}". Verifica que el codi SACE sigui correcte.`);
+        setLoading(false);
+        return;
+      }
+      
       await createAssetIncident(
         {
-          assetId: formData.assetId,
+          assetId: asset.id, // Usar el ID de Firestore del activo encontrado
           title: formData.title,
           description: formData.description,
           state: 'OPEN',

@@ -238,11 +238,19 @@ service cloud.firestore {
         request.resource.data.updatedBy == request.auth.uid &&
         request.resource.data.openIncidentsCount == 0;
       
-      // Actualización: solo técnicos (admin/teacher)
-      allow update: if isTechnician() && 
-        isValidAssetStatus(request.resource.data.status) &&
-        request.resource.data.deviceType == resource.data.deviceType && // deviceType no se puede cambiar
-        request.resource.data.updatedBy == request.auth.uid;
+      // Actualización: técnicos pueden actualizar todo, 
+      // cualquier usuario puede actualizar solo openIncidentsCount (para gestión de incidencias)
+      allow update: if isSignedIn() && (
+        (isTechnician() && 
+         isValidAssetStatus(request.resource.data.status) &&
+         request.resource.data.deviceType == resource.data.deviceType && // deviceType no se puede cambiar
+         request.resource.data.updatedBy == request.auth.uid)
+        ||
+        // Permitir actualización solo de openIncidentsCount y updatedAt para gestión de incidencias
+        (['openIncidentsCount', 'updatedAt'].hasAll(request.resource.data.diff(resource.data).affectedKeys()) &&
+         request.resource.data.deviceType == resource.data.deviceType &&
+         request.resource.data.status == resource.data.status)
+      );
       
       // Eliminación: solo admin
       allow delete: if isAdmin();
