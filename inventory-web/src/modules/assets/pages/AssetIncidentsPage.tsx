@@ -309,7 +309,11 @@ export default function AssetIncidentsPage() {
                     <TableCell>{incident.assignedTo ? (userNames[incident.assignedTo] || incident.assignedTo) : '-'}</TableCell>
                     <TableCell>
                       <Stack direction="row" spacing={1}>
-                        <IconButton size="small" title="Veure detalls">
+                        <IconButton 
+                          size="small" 
+                          title="Veure detalls del dispositiu"
+                          onClick={() => navigate(`/assets/${incident.assetId}`)}
+                        >
                           <VisibilityIcon fontSize="small" />
                         </IconButton>
                         {isTechnician && incident.state === 'OPEN' && (
