@@ -60,9 +60,9 @@ export const AdminPage = () => {
     queryFn: async () => {
       const db = getFirestore();
       try {
-        // Crear consultes separades per a cada tipus d'acci�
+        // Consultar l'historial modern unificat
         const queries = [
-          query(collection(db, 'logs'), orderBy('timestamp', 'desc'), limit(100)),
+          query(collection(db, 'actions_log'), orderBy('timestamp', 'desc'), limit(100)),
         ];
 
         // Executar totes les consultes en paral�lel
@@ -234,7 +234,7 @@ export const AdminPage = () => {
         }
       };
 
-      // Buidar col·leccions top-level (excepte 'users')
+      // Buidar col·leccions top-level (excepte 'users' i historials d'accions)
       const topLevelCollections = [
         // Inventari clàssic
         'pcs', 'components', 'accessories',
@@ -242,8 +242,7 @@ export const AdminPage = () => {
         'assets', 'asset_incidents',
         // Altres dades relacionades
         'assignments', 'accessories_deleted',
-        // Registres i accions
-        'logs', 'actions', 'actions_log', 'actions_log_assets',
+        // Nota: es preserva l'historial d'accions ('actions_log' i 'actions_log_assets') i qualsevol 'logs'
       ];
 
       // Primer, eliminar subcol·leccions conegudes
@@ -267,7 +266,7 @@ export const AdminPage = () => {
         }
       }
 
-      // Ara, eliminar documents de les col·leccions top-level
+      // Ara, eliminar documents de les col·leccions top-level (excepte historial d'accions)
       for (const name of topLevelCollections) {
         // No eliminar si no existeix; getDocs retornarà 0
         await deleteCollection(name);

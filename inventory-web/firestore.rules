@@ -178,11 +178,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // actions_log (audits)
+    // actions_log (audits) - ampliar lectura a profesores
     match /actions_log/{logId} {
-      allow read: if isAdmin();  // Solo admin puede ver los logs administrativos
+      // Admin y profesores pueden leer
+      allow read: if isAdmin() || isTeacher();
+      // Cualquier usuario autenticado registra acciones
       allow create: if isSignedIn();
-      allow update: if isAdmin();  // Admin puede actualizar durante importación
+      // Solo admin puede actualizar (casos de migración/importación)
+      allow update: if isAdmin();
+      // No se permite borrar desde el cliente (preservar historial)
       allow delete: if false;
     }
 
@@ -300,6 +304,16 @@ service cloud.firestore {
         request.resource.data.actorUid == request.auth.uid;
       
       // Actualización y eliminación: no permitidas
+      allow update, delete: if false;
+    }
+
+    // audits: registros de auditoría genericos (servicio audits.ts)
+    match /audits/{auditId} {
+      // Solo admin y profesores pueden leer auditorías
+      allow read: if isAdmin() || isTeacher();
+      // Cualquier usuario autenticado puede crear su entrada de auditoría
+      allow create: if isSignedIn();
+      // No se permiten modificaciones ni borrados desde cliente
       allow update, delete: if false;
     }
 
