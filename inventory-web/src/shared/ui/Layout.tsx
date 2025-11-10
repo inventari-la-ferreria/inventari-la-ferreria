@@ -118,9 +118,12 @@ export const Layout = () => {
       <Divider sx={{ mx: 2 }} />
       
       <List sx={{ px: 2, py: 2, flexGrow: 1 }}>
-        {menuItems
-          .filter((item) => item.roles.includes(user?.role ?? 'student'))
-          .map((item) => {
+        {menuItems.map((item) => {
+            // Ocultar si el usuario no tiene el rol necesario
+            if (!item.roles.includes(user?.role ?? 'student')) {
+              return null;
+            }
+            
             const active = isActivePath(item.path);
             return (
               <ListItemButton
