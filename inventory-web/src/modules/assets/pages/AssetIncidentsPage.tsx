@@ -65,13 +65,6 @@ const PRIORITY_COLORS: Record<AssetIncidentPriority, 'default' | 'primary' | 'wa
 export default function AssetIncidentsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  
-  // Verificar permisos ANTES de usar cualquier hook de estado
-  useEffect(() => {
-    if (user && (user.role === 'student' || user.role === 'intern')) {
-      navigate('/');
-    }
-  }, [user, navigate]);
 
   const [incidents, setIncidents] = useState<AssetIncident[]>([]);
   const [loading, setLoading] = useState(false);
@@ -85,6 +78,13 @@ export default function AssetIncidentsPage() {
   const [userNames, setUserNames] = useState<Record<string, string>>({});
 
   const isTechnician = user?.role === 'admin' || user?.role === 'teacher';
+
+  // Redirigir si no tiene permisos (DESPUÉS de todos los hooks)
+  useEffect(() => {
+    if (user && (user.role === 'student' || user.role === 'intern')) {
+      navigate('/');
+    }
+  }, [user, navigate]);
 
   // Bloquear renderizado si no tiene permisos (DESPUÉS de todos los hooks)
   if (!user || user.role === 'student' || user.role === 'intern') {
