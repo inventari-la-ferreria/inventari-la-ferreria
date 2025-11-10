@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Paper,
@@ -86,12 +86,8 @@ export default function AssetIncidentsPage() {
     }
   }, [user, navigate]);
 
-  // Bloquear renderizado si no tiene permisos (DESPUÉS de todos los hooks)
-  if (!user || user.role === 'student' || user.role === 'intern') {
-    return null;
-  }
-
-  const loadIncidents = async () => {
+  // Función para cargar incidencias (usando useCallback para mantener referencia estable)
+  const loadIncidents = useCallback(async () => {
     try {
       setLoading(true);
       const filters: any = {};
@@ -149,11 +145,17 @@ export default function AssetIncidentsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [stateFilter, priorityFilter]);
 
+  // Cargar incidencias cuando cambian los filtros
   useEffect(() => {
     loadIncidents();
-  }, [stateFilter, priorityFilter]);
+  }, [loadIncidents]);
+
+  // Bloquear renderizado si no tiene permisos (DESPUÉS de todos los hooks)
+  if (!user || user.role === 'student' || user.role === 'intern') {
+    return null;
+  }
 
   const handleStateFilterToggle = (state: AssetIncidentState) => {
     setStateFilter((prev) =>
