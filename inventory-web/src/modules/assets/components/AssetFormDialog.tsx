@@ -85,6 +85,23 @@ export default function AssetFormDialog({ open, onClose, onSuccess, asset }: Ass
     }
   }, [asset, reset]);
 
+  // Función auxiliar para limpiar objetos de valores undefined/null/vacíos
+  const removeEmpty = (obj: any): any => {
+    if (obj === null || obj === undefined || obj === '') return undefined;
+    if (typeof obj !== 'object') return obj;
+    if (Array.isArray(obj)) return obj.length > 0 ? obj : undefined;
+    
+    const cleaned: any = {};
+    Object.entries(obj).forEach(([key, value]) => {
+      const cleanedValue = removeEmpty(value);
+      if (cleanedValue !== undefined) {
+        cleaned[key] = cleanedValue;
+      }
+    });
+    
+    return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+  };
+
   const onSubmit = async (data: any) => {
     if (!user) return;
 
@@ -92,103 +109,110 @@ export default function AssetFormDialog({ open, onClose, onSuccess, asset }: Ass
       setLoading(true);
 
       // Preparar specs según el tipo de dispositivo
-      let cleanSpecs = { ...data.specs };
+      let cleanSpecs: any = {};
       
-      // Para MONITOR: convertir inputs de string a array y sizeInches a número
+      // Para MONITOR
       if (data.deviceType === 'MONITOR') {
-        cleanSpecs = {
-          sizeInches: cleanSpecs.sizeInches ? Number(cleanSpecs.sizeInches) : 0,
-          resolution: cleanSpecs.resolution || '',
-          inputs: cleanSpecs.inputs 
-            ? (typeof cleanSpecs.inputs === 'string' ? cleanSpecs.inputs.split(',').map((s: string) => s.trim()) : cleanSpecs.inputs)
-            : [],
-          linkedPcId: cleanSpecs.linkedPcId || null,
-        };
+        cleanSpecs.sizeInches = data.specs.sizeInches ? Number(data.specs.sizeInches) : 0;
+        cleanSpecs.resolution = data.specs.resolution || '';
+        cleanSpecs.inputs = data.specs.inputs 
+          ? (typeof data.specs.inputs === 'string' ? data.specs.inputs.split(',').map((s: string) => s.trim()) : data.specs.inputs)
+          : [];
+        if (data.specs.refreshRate) cleanSpecs.refreshRate = Number(data.specs.refreshRate);
+        if (data.specs.panelType) cleanSpecs.panelType = data.specs.panelType;
+        if (data.specs.linkedPcId) cleanSpecs.linkedPcId = data.specs.linkedPcId;
       }
       
       // Para ROUTER
-      if (data.deviceType === 'ROUTER') {
-        cleanSpecs = {
-          ports: cleanSpecs.ports ? Number(cleanSpecs.ports) : 1,
-          vlan: Boolean(cleanSpecs.vlanSupport),
-          managed: Boolean(cleanSpecs.managed),
-          firmware: cleanSpecs.firmware || null,
-          maxSpeed: cleanSpecs.maxSpeed || null,
-        };
+      else if (data.deviceType === 'ROUTER') {
+        cleanSpecs.ports = data.specs.ports ? Number(data.specs.ports) : 1;
+        cleanSpecs.vlan = Boolean(data.specs.vlanSupport);
+        cleanSpecs.managed = Boolean(data.specs.managed);
+        if (data.specs.firmware) cleanSpecs.firmware = data.specs.firmware;
+        if (data.specs.maxSpeed) cleanSpecs.maxSpeed = data.specs.maxSpeed;
       }
       
       // Para SWITCH
-      if (data.deviceType === 'SWITCH') {
-        cleanSpecs = {
-          ports: cleanSpecs.ports ? Number(cleanSpecs.ports) : 1,
-          vlan: Boolean(cleanSpecs.vlanSupport),
-          managed: Boolean(cleanSpecs.managed),
-          poe: Boolean(cleanSpecs.poe),
-          firmware: cleanSpecs.firmware || null,
-          maxSpeed: cleanSpecs.maxSpeed || null,
-        };
+      else if (data.deviceType === 'SWITCH') {
+        cleanSpecs.ports = data.specs.ports ? Number(data.specs.ports) : 1;
+        cleanSpecs.vlan = Boolean(data.specs.vlanSupport);
+        cleanSpecs.managed = Boolean(data.specs.managed);
+        cleanSpecs.poe = Boolean(data.specs.poe);
+        if (data.specs.firmware) cleanSpecs.firmware = data.specs.firmware;
+        if (data.specs.maxSpeed) cleanSpecs.maxSpeed = data.specs.maxSpeed;
       }
       
       // Para PRINTER
-      if (data.deviceType === 'PRINTER') {
-        cleanSpecs = {
-          technology: cleanSpecs.technology || 'Inkjet',
-          color: Boolean(cleanSpecs.color),
-          counter: cleanSpecs.counter ? Number(cleanSpecs.counter) : undefined,
-          toner: cleanSpecs.toner || null,
-          scanner: Boolean(cleanSpecs.scanner),
-        };
+      else if (data.deviceType === 'PRINTER') {
+        cleanSpecs.technology = data.specs.technology || 'Inkjet';
+        cleanSpecs.color = Boolean(data.specs.color);
+        if (data.specs.counter) cleanSpecs.counter = Number(data.specs.counter);
+        if (data.specs.toner) cleanSpecs.toner = data.specs.toner;
+        if (data.specs.scanner !== undefined) cleanSpecs.scanner = Boolean(data.specs.scanner);
       }
       
       // Para PROJECTOR
-      if (data.deviceType === 'PROJECTOR') {
-        cleanSpecs = {
-          brightness: cleanSpecs.brightness ? Number(cleanSpecs.brightness) : 1000,
-          resolution: cleanSpecs.resolution || '1920x1080',
-          lampHours: cleanSpecs.lampHours ? Number(cleanSpecs.lampHours) : undefined,
-          lampMaxHours: cleanSpecs.lampMaxHours ? Number(cleanSpecs.lampMaxHours) : undefined,
-          inputs: cleanSpecs.inputs 
-            ? (typeof cleanSpecs.inputs === 'string' ? cleanSpecs.inputs.split(',').map((s: string) => s.trim()) : cleanSpecs.inputs)
-            : ['HDMI'],
-        };
+      else if (data.deviceType === 'PROJECTOR') {
+        cleanSpecs.brightness = data.specs.brightness ? Number(data.specs.brightness) : 1000;
+        cleanSpecs.resolution = data.specs.resolution || '1920x1080';
+        cleanSpecs.inputs = data.specs.inputs 
+          ? (typeof data.specs.inputs === 'string' ? data.specs.inputs.split(',').map((s: string) => s.trim()) : data.specs.inputs)
+          : ['HDMI'];
+        if (data.specs.lampHours) cleanSpecs.lampHours = Number(data.specs.lampHours);
+        if (data.specs.lampMaxHours) cleanSpecs.lampMaxHours = Number(data.specs.lampMaxHours);
       }
       
       // Para AP
-      if (data.deviceType === 'AP') {
-        cleanSpecs = {
-          standard: cleanSpecs.standard || 'Wi-Fi 5',
-          bands: cleanSpecs.bands 
-            ? (typeof cleanSpecs.bands === 'string' ? cleanSpecs.bands.split(',').map((s: string) => s.trim()) : cleanSpecs.bands)
-            : ['2.4GHz', '5GHz'],
-          maxDevices: cleanSpecs.maxDevices ? Number(cleanSpecs.maxDevices) : undefined,
-          poe: Boolean(cleanSpecs.poe),
-          firmware: cleanSpecs.firmware || null,
-        };
+      else if (data.deviceType === 'AP') {
+        cleanSpecs.standard = data.specs.standard || 'Wi-Fi 5';
+        cleanSpecs.bands = data.specs.bands 
+          ? (typeof data.specs.bands === 'string' ? data.specs.bands.split(',').map((s: string) => s.trim()) : data.specs.bands)
+          : ['2.4GHz', '5GHz'];
+        cleanSpecs.poe = Boolean(data.specs.poe);
+        if (data.specs.maxDevices) cleanSpecs.maxDevices = Number(data.specs.maxDevices);
+        if (data.specs.firmware) cleanSpecs.firmware = data.specs.firmware;
       }
       
       // Para NAS
-      if (data.deviceType === 'NAS') {
-        cleanSpecs = {
-          capacityTotalGB: cleanSpecs.capacityTotalGB ? Number(cleanSpecs.capacityTotalGB) : 1000,
-          capacityUsedGB: cleanSpecs.capacityUsedGB ? Number(cleanSpecs.capacityUsedGB) : undefined,
-          raid: cleanSpecs.raid || null,
-          disks: cleanSpecs.disks ? Number(cleanSpecs.disks) : undefined,
-          firmware: cleanSpecs.firmware || null,
-        };
+      else if (data.deviceType === 'NAS') {
+        cleanSpecs.capacityTotalGB = data.specs.capacityTotalGB ? Number(data.specs.capacityTotalGB) : 1000;
+        if (data.specs.capacityUsedGB) cleanSpecs.capacityUsedGB = Number(data.specs.capacityUsedGB);
+        if (data.specs.raid) cleanSpecs.raid = data.specs.raid;
+        if (data.specs.disks) cleanSpecs.disks = Number(data.specs.disks);
+        if (data.specs.firmware) cleanSpecs.firmware = data.specs.firmware;
       }
       
       // Para OTHER
-      if (data.deviceType === 'OTHER') {
-        cleanSpecs = {
-          description: cleanSpecs.description || '',
-        };
+      else if (data.deviceType === 'OTHER') {
+        cleanSpecs.description = data.specs.description || '';
       }
 
-      const cleanData = {
-        ...data,
+      // Limpiar network (eliminar campos vacíos)
+      const cleanNetwork: any = {};
+      if (data.network?.ip) cleanNetwork.ip = data.network.ip;
+      if (data.network?.mac) cleanNetwork.mac = data.network.mac;
+      if (data.network?.hostname) cleanNetwork.hostname = data.network.hostname;
+      if (data.network?.vlan) cleanNetwork.vlan = data.network.vlan;
+      if (data.network?.subnet) cleanNetwork.subnet = data.network.subnet;
+      if (data.network?.gateway) cleanNetwork.gateway = data.network.gateway;
+      if (data.network?.dns && data.network.dns.length > 0) cleanNetwork.dns = data.network.dns;
+
+      const cleanData: any = {
+        saceId: data.saceId,
+        deviceType: data.deviceType,
+        status: data.status,
         specs: cleanSpecs,
-        network: data.network || {},
       };
+
+      // Campos opcionales de nivel superior
+      if (data.brand) cleanData.brand = data.brand;
+      if (data.model) cleanData.model = data.model;
+      if (data.serialNumber) cleanData.serialNumber = data.serialNumber;
+      if (data.room) cleanData.room = data.room;
+      if (data.building) cleanData.building = data.building;
+      if (data.notes) cleanData.notes = data.notes;
+      if (data.tags && data.tags.length > 0) cleanData.tags = data.tags;
+      if (Object.keys(cleanNetwork).length > 0) cleanData.network = cleanNetwork;
 
       console.log('Guardant dispositiu:', cleanData);
 
@@ -202,7 +226,15 @@ export default function AssetFormDialog({ open, onClose, onSuccess, asset }: Ass
       onClose();
     } catch (error) {
       console.error('Error guardant dispositiu:', error);
-      alert('Error en guardar el dispositiu: ' + (error as Error).message);
+      
+      // Mostrar error específico de Firestore
+      const errorMessage = (error as any).message || 'Error desconegut';
+      
+      // Extraer el campo que falló si es posible
+      const fieldMatch = errorMessage.match(/field ([\w.]+)/);
+      const field = fieldMatch ? fieldMatch[1] : '';
+      
+      alert(`❌ Error en guardar el dispositiu:\n\n${errorMessage}\n\n${field ? `Camp problemàtic: ${field}` : ''}`);
     } finally {
       setLoading(false);
     }
@@ -398,7 +430,7 @@ export default function AssetFormDialog({ open, onClose, onSuccess, asset }: Ass
                   <Stack spacing={2}>
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                       <Controller
-                        name={'network.ipAddress' as any}
+                        name={'network.ip' as any}
                         control={control}
                         render={({ field }) => (
                           <TextField
@@ -410,7 +442,7 @@ export default function AssetFormDialog({ open, onClose, onSuccess, asset }: Ass
                         )}
                       />
                       <Controller
-                        name={'network.macAddress' as any}
+                        name={'network.mac' as any}
                         control={control}
                         render={({ field }) => (
                           <TextField

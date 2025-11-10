@@ -441,20 +441,20 @@ export default function AssetDetailPage() {
           <Box p={3}>
             {asset.network && Object.keys(asset.network).length > 0 ? (
               <Stack spacing={2}>
-                {(asset.network as any).ipAddress && (
+                {(asset.network as any).ip && (
                   <Box>
                     <Typography variant="subtitle2" color="text.secondary">
                       Adreça IP
                     </Typography>
-                    <Typography>{(asset.network as any).ipAddress}</Typography>
+                    <Typography>{(asset.network as any).ip}</Typography>
                   </Box>
                 )}
-                {(asset.network as any).macAddress && (
+                {(asset.network as any).mac && (
                   <Box>
                     <Typography variant="subtitle2" color="text.secondary">
                       Adreça MAC
                     </Typography>
-                    <Typography>{(asset.network as any).macAddress}</Typography>
+                    <Typography>{(asset.network as any).mac}</Typography>
                   </Box>
                 )}
                 {(asset.network as any).hostname && (
