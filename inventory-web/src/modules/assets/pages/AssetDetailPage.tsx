@@ -225,7 +225,7 @@ export default function AssetDetailPage() {
           <Tab label="General" />
           <Tab label="Especificacions" />
           <Tab label="Xarxa" />
-          {user && user.role !== 'student' && user.role !== 'intern' && <Tab label="Incidències" />}
+          <Tab label="Incidències" />
           <Tab label="Registre" />
         </Tabs>
         <Divider />
@@ -483,115 +483,123 @@ export default function AssetDetailPage() {
         )}
 
         {/* Tab Incidències */}
-  {tabValue === 3 && user && user.role !== 'student' && user.role !== 'intern' && (
+        {tabValue === 3 && (
           <Box p={3}>
-            {/* Botón para crear nueva incidencia */}
-            {canEdit && (
-              <Box mb={2}>
-                <Button
-                  variant="contained"
-                  size="small"
-                  onClick={() => setCreateIncidentOpen(true)}
-                >
-                  Nova Incidència
-                </Button>
-              </Box>
-            )}
+            {user && user.role !== 'student' && user.role !== 'intern' ? (
+              <>
+                {/* Botón para crear nueva incidencia */}
+                {canEdit && (
+                  <Box mb={2}>
+                    <Button
+                      variant="contained"
+                      size="small"
+                      onClick={() => setCreateIncidentOpen(true)}
+                    >
+                      Nova Incidència
+                    </Button>
+                  </Box>
+                )}
 
-            {incidents.length > 0 ? (
-              <Stack spacing={2}>
-                {incidents.map((incident) => (
-                  <Paper 
-                    key={incident.id} 
-                    variant="outlined" 
-                    sx={{ 
-                      p: 2,
-                      cursor: 'pointer',
-                      '&:hover': {
-                        backgroundColor: 'action.hover',
-                      },
-                    }}
-                    onClick={() => {
-                      setSelectedIncident(incident);
-                      setIncidentDetailOpen(true);
-                    }}
-                  >
-                    <Stack spacing={2}>
-                      <Stack direction="row" spacing={2} alignItems="center">
-                        <Box flex={1}>
-                          <Typography variant="subtitle1">{incident.title}</Typography>
-                          <Typography variant="body2" color="text.secondary" noWrap>
-                            {incident.description}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            Prioritat: {incident.priority}
-                          </Typography>
-                        </Box>
-                        <Chip
-                          label={incident.state}
-                          size="small"
-                          color={incident.state === 'OPEN' ? 'warning' : 'default'}
-                        />
-                      </Stack>
-                      
-                      {/* Mostrar miniatura si hay fotos */}
-                      {incident.attachments && incident.attachments.length > 0 && (
-                        <Box>
-                          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                            {incident.attachments.slice(0, 3).map((attachment: any) => (
-                              <Box
-                                key={attachment.id}
-                                sx={{
-                                  width: 60,
-                                  height: 60,
-                                  borderRadius: 1,
-                                  overflow: 'hidden',
-                                  border: '1px solid',
-                                  borderColor: 'divider',
-                                }}
-                              >
-                                <Box
-                                  component="img"
-                                  src={`https://drive.google.com/thumbnail?id=${attachment.fileId}&sz=w200`}
-                                  alt={attachment.fileName}
-                                  sx={{
-                                    width: '100%',
-                                    height: '100%',
-                                    objectFit: 'cover',
-                                  }}
-                                />
-                              </Box>
-                            ))}
-                            {incident.attachments.length > 3 && (
-                              <Box
-                                sx={{
-                                  width: 60,
-                                  height: 60,
-                                  borderRadius: 1,
-                                  border: '1px solid',
-                                  borderColor: 'divider',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  backgroundColor: 'action.hover',
-                                }}
-                              >
-                                <Typography variant="caption" color="text.secondary">
-                                  +{incident.attachments.length - 3}
-                                </Typography>
-                              </Box>
-                            )}
+                {incidents.length > 0 ? (
+                  <Stack spacing={2}>
+                    {incidents.map((incident) => (
+                      <Paper 
+                        key={incident.id} 
+                        variant="outlined" 
+                        sx={{ 
+                          p: 2,
+                          cursor: 'pointer',
+                          '&:hover': {
+                            backgroundColor: 'action.hover',
+                          },
+                        }}
+                        onClick={() => {
+                          setSelectedIncident(incident);
+                          setIncidentDetailOpen(true);
+                        }}
+                      >
+                        <Stack spacing={2}>
+                          <Stack direction="row" spacing={2} alignItems="center">
+                            <Box flex={1}>
+                              <Typography variant="subtitle1">{incident.title}</Typography>
+                              <Typography variant="body2" color="text.secondary" noWrap>
+                                {incident.description}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                Prioritat: {incident.priority}
+                              </Typography>
+                            </Box>
+                            <Chip
+                              label={incident.state}
+                              size="small"
+                              color={incident.state === 'OPEN' ? 'warning' : 'default'}
+                            />
                           </Stack>
-                        </Box>
-                      )}
-                    </Stack>
-                  </Paper>
-                ))}
-              </Stack>
+                          
+                          {/* Mostrar miniatura si hay fotos */}
+                          {incident.attachments && incident.attachments.length > 0 && (
+                            <Box>
+                              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                                {incident.attachments.slice(0, 3).map((attachment: any) => (
+                                  <Box
+                                    key={attachment.id}
+                                    sx={{
+                                      width: 60,
+                                      height: 60,
+                                      borderRadius: 1,
+                                      overflow: 'hidden',
+                                      border: '1px solid',
+                                      borderColor: 'divider',
+                                    }}
+                                  >
+                                    <Box
+                                      component="img"
+                                      src={`https://drive.google.com/thumbnail?id=${attachment.fileId}&sz=w200`}
+                                      alt={attachment.fileName}
+                                      sx={{
+                                        width: '100%',
+                                        height: '100%',
+                                        objectFit: 'cover',
+                                      }}
+                                    />
+                                  </Box>
+                                ))}
+                                {incident.attachments.length > 3 && (
+                                  <Box
+                                    sx={{
+                                      width: 60,
+                                      height: 60,
+                                      borderRadius: 1,
+                                      border: '1px solid',
+                                      borderColor: 'divider',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      backgroundColor: 'action.hover',
+                                    }}
+                                  >
+                                    <Typography variant="caption" color="text.secondary">
+                                      +{incident.attachments.length - 3}
+                                    </Typography>
+                                  </Box>
+                                )}
+                              </Stack>
+                            </Box>
+                          )}
+                        </Stack>
+                      </Paper>
+                    ))}
+                  </Stack>
+                ) : (
+                  <Typography color="text.secondary">
+                    No hi ha incidències registrades
+                  </Typography>
+                )}
+              </>
             ) : (
-              <Typography color="text.secondary">
-                No hi ha incidències registrades
-              </Typography>
+              <Alert severity="info">
+                No tens permisos per veure les incidències
+              </Alert>
             )}
           </Box>
         )}

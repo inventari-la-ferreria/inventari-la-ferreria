@@ -831,7 +831,557 @@ match /asset_incidents/{incidentId} {
 
 ---
 
-## 🎯 Recomendaciones para la App
+## 🔌 Sistema de Incidencias para Dispositivos (Assets)
+
+### ¿Qué son los Assets/Dispositivos?
+
+Los **Assets** son todos los dispositivos de red e infraestructura del instituto:
+
+- 🖥️ **Monitores** - Pantallas adicionales, pizarras digitales
+- 🌐 **Routers** - Equipos de enrutamiento de red
+- 🔌 **Switches** - Conmutadores de red
+- 🖨️ **Impresoras** - Impresoras y multifunciones
+- 📽️ **Proyectores** - Proyectores de aula
+- 📡 **Puntos de Acceso WiFi** - APs para red inalámbrica
+- 💾 **NAS** - Almacenamiento en red
+- 📦 **Otros** - Cualquier otro dispositivo
+
+### Diferencias clave con PCs
+
+| Aspecto | PCs | Assets (Dispositivos) |
+|---------|-----|----------------------|
+| **Ubicación en Firestore** | Subcolección `pcs/{id}/incidents/` | Colección principal `asset_incidents/` |
+| **Contador de incidencias** | ❌ No tiene | ✅ Sí, en el campo `openIncidentsCount` del asset |
+| **Estados** | Minúsculas (`open`, `resolved`) | Mayúsculas (`OPEN`, `RESOLVED`) |
+| **Prioridades** | `low`, `medium`, `high`, `critical` | `LOW`, `MEDIUM`, `HIGH`, `URGENT` |
+| **Comentarios** | Array dentro del documento | Subcolección separada |
+| **Campos de clasificación** | `category`, `type`, `tags` | Solo prioridad y estado |
+
+---
+
+### 📋 Flujo Completo de Incidencia de Asset
+
+#### 1. Usuario reporta problema en un router
+
+**Escenario:** El router del aula A14 no da acceso a internet.
+
+```kotlin
+// 1. Buscar el dispositivo (router)
+val db = FirebaseFirestore.getInstance()
+val routerQuery = db.collection("assets")
+    .whereEqualTo("deviceType", "ROUTER")
+    .whereEqualTo("room", "A14")
+    .get()
+    .await()
+
+val router = routerQuery.documents.firstOrNull()
+val routerId = router?.id ?: throw Exception("Router no encontrado")
+
+// 2. Verificar contador actual de incidencias
+val currentCount = router.getLong("openIncidentsCount") ?: 0
+println("El router tiene $currentCount incidencias abiertas")
+```
+
+#### 2. Crear la incidencia con foto
+
+```kotlin
+suspend fun reportRouterIssue(
+    routerId: String,
+    problemPhoto: File,
+    currentUserId: String
+): String {
+    val db = FirebaseFirestore.getInstance()
+    
+    // 1. Subir foto del problema a Google Drive
+    val uploadResult = driveUploadService.uploadIncidentImage(
+        imageFile = problemPhoto,
+        pcId = routerId, // Usar routerId como "pcId" para la carpeta
+        incidentId = ""
+    )
+    
+    // 2. Crear attachment
+    val attachment = mapOf(
+        "id" to UUID.randomUUID().toString(),
+        "incidentId" to "", // Se llenará después
+        "fileId" to uploadResult.fileId,
+        "fileUrl" to uploadResult.fileUrl,
+        "webViewLink" to uploadResult.webViewLink,
+        "fileName" to uploadResult.fileName,
+        "uploadedBy" to currentUserId,
+        "uploadedAt" to FieldValue.serverTimestamp()
+    )
+    
+    // 3. Crear documento de incidencia
+    val incidentData = hashMapOf(
+        "assetId" to routerId,
+        "title" to "Sin acceso a internet en Aula A14",
+        "description" to "El router no proporciona acceso a internet. Las luces del dispositivo parpadean en rojo.",
+        "state" to "OPEN",
+        "priority" to "HIGH", // Alta prioridad porque afecta a toda un aula
+        "reportedBy" to currentUserId,
+        "attachments" to listOf(attachment),
+        "commentsCount" to 0,
+        "createdAt" to FieldValue.serverTimestamp(),
+        "updatedAt" to FieldValue.serverTimestamp()
+    )
+    
+    // 4. Guardar en colección asset_incidents
+    val incidentRef = db.collection("asset_incidents")
+        .add(incidentData)
+        .await()
+    
+    // 5. ⭐ IMPORTANTE: Incrementar contador en el asset
+    db.collection("assets")
+        .document(routerId)
+        .update("openIncidentsCount", FieldValue.increment(1))
+        .await()
+    
+    Log.d("Incident", "Incidencia de router creada: ${incidentRef.id}")
+    Log.d("Incident", "Contador incrementado para router: $routerId")
+    
+    return incidentRef.id
+}
+```
+
+#### 3. Visualización en la Web
+
+La web mostrará automáticamente:
+
+```
+┌─────────────────────────────────────────┐
+│ 🌐 Router Cisco RV340                  │
+│ SACE: 212334233                         │
+│ Aula: A14                               │
+│ Estado: ⚠️ Con problema                 │
+│ Incidencias: 🔴 1 abierta               │  ← Contador actualizado
+├─────────────────────────────────────────┤
+│ Incidencia #1 (ABIERTA - ALTA)          │
+│ "Sin acceso a internet en Aula A14"    │
+│ Reportada por: Juan Pérez               │
+│ Hace 5 minutos                          │
+│ 📸 [Ver foto del problema]              │
+└─────────────────────────────────────────┘
+```
+
+#### 4. Técnico asigna y añade comentario
+
+```kotlin
+suspend fun assignAndComment(
+    incidentId: String,
+    technicianId: String,
+    comment: String
+) {
+    val db = FirebaseFirestore.getInstance()
+    
+    // 1. Asignar técnico y cambiar estado
+    db.collection("asset_incidents")
+        .document(incidentId)
+        .update(
+            mapOf(
+                "assignedTo" to technicianId,
+                "state" to "IN_PROGRESS",
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        )
+        .await()
+    
+    // 2. Añadir comentario (en subcolección)
+    val commentData = hashMapOf(
+        "incidentId" to incidentId,
+        "text" to comment,
+        "createdBy" to technicianId,
+        "createdAt" to FieldValue.serverTimestamp()
+    )
+    
+    db.collection("asset_incidents")
+        .document(incidentId)
+        .collection("comments")
+        .add(commentData)
+        .await()
+    
+    // 3. Incrementar contador de comentarios
+    db.collection("asset_incidents")
+        .document(incidentId)
+        .update("commentsCount", FieldValue.increment(1))
+        .await()
+}
+```
+
+#### 5. Técnico resuelve la incidencia
+
+```kotlin
+suspend fun resolveIncident(
+    incidentId: String,
+    assetId: String,
+    technicianId: String,
+    solution: String
+) {
+    val db = FirebaseFirestore.getInstance()
+    
+    // 1. Marcar como resuelta
+    db.collection("asset_incidents")
+        .document(incidentId)
+        .update(
+            mapOf(
+                "state" to "RESOLVED",
+                "resolution" to solution,
+                "resolvedBy" to technicianId,
+                "resolvedAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        )
+        .await()
+    
+    // 2. ⭐ IMPORTANTE: Decrementar contador en el asset
+    db.collection("assets")
+        .document(assetId)
+        .update("openIncidentsCount", FieldValue.increment(-1))
+        .await()
+    
+    Log.d("Incident", "Incidencia resuelta: $incidentId")
+    Log.d("Incident", "Contador decrementado para asset: $assetId")
+}
+```
+
+---
+
+### 🔄 Contador de Incidencias Abiertas
+
+Este es **el campo más importante** para el sistema de Assets:
+
+#### Campo en el Asset (Router, Switch, etc.)
+```typescript
+{
+  id: "router_a14",
+  deviceType: "ROUTER",
+  saceId: "212334233",
+  room: "A14",
+  status: "OK",  // o "ISSUE" si tiene incidencias
+  openIncidentsCount: 2,  // ⭐ ESTE CAMPO
+  // ... otros campos
+}
+```
+
+#### Cuándo se actualiza
+
+| Acción | Operación | Resultado |
+|--------|-----------|-----------|
+| Se crea incidencia | `increment(1)` | +1 |
+| Se resuelve incidencia | `increment(-1)` | -1 |
+| Se reabre incidencia | `increment(1)` | +1 |
+| Se cierra incidencia | No cambia | 0 (ya estaba decrementado) |
+
+#### Código para mantener sincronizado
+
+```kotlin
+class IncidentCounterManager {
+    
+    private val db = FirebaseFirestore.getInstance()
+    
+    /**
+     * Incrementar contador al crear incidencia
+     */
+    suspend fun incrementCounter(assetId: String) {
+        db.collection("assets")
+            .document(assetId)
+            .update("openIncidentsCount", FieldValue.increment(1))
+            .await()
+    }
+    
+    /**
+     * Decrementar contador al resolver incidencia
+     */
+    suspend fun decrementCounter(assetId: String) {
+        db.collection("assets")
+            .document(assetId)
+            .update("openIncidentsCount", FieldValue.increment(-1))
+            .await()
+    }
+    
+    /**
+     * Recalcular contador (por si se desincroniza)
+     */
+    suspend fun recalculateCounter(assetId: String) {
+        // Contar incidencias abiertas
+        val openIncidents = db.collection("asset_incidents")
+            .whereEqualTo("assetId", assetId)
+            .whereIn("state", listOf("OPEN", "IN_PROGRESS"))
+            .get()
+            .await()
+        
+        val count = openIncidents.size()
+        
+        // Actualizar contador
+        db.collection("assets")
+            .document(assetId)
+            .update("openIncidentsCount", count)
+            .await()
+        
+        Log.d("Counter", "Contador recalculado para $assetId: $count")
+    }
+}
+```
+
+---
+
+### 📸 Gestión de Imágenes en Assets
+
+#### Estructura de carpetas en Google Drive
+
+```
+Google Drive Root (ID: 1PJrCEVF36emP6VwxNye2xj9CxHLs083I)
+│
+├── PC_pc123_Incidencias/           ← PCs
+│   ├── 1699876543_problema1.jpg
+│   └── 1699876789_problema2.jpg
+│
+├── PC_router_a14_Incidencias/      ← Router (usa "PC_" por compatibilidad)
+│   ├── 1699876999_sin_internet.jpg
+│   └── 1699877111_luces_rojas.jpg
+│
+├── PC_switch_a14_Incidencias/      ← Switch
+│   └── 1699877333_puerto_roto.jpg
+│
+└── PC_impresora_profes_Incidencias/ ← Impresora
+    └── 1699877555_atasco_papel.jpg
+```
+
+⚠️ **Nota:** Aunque se llamen "Assets" en la base de datos, las carpetas en Google Drive usan el prefijo `PC_` por compatibilidad con el código existente.
+
+#### Múltiples imágenes por incidencia
+
+```kotlin
+suspend fun addPhotoToIncident(
+    incidentId: String,
+    assetId: String,
+    photoFile: File,
+    currentUserId: String
+) {
+    // 1. Subir nueva foto
+    val uploadResult = driveUploadService.uploadIncidentImage(
+        imageFile = photoFile,
+        pcId = assetId, // Nombre de carpeta
+        incidentId = incidentId
+    )
+    
+    // 2. Crear nuevo attachment
+    val newAttachment = mapOf(
+        "id" to UUID.randomUUID().toString(),
+        "incidentId" to incidentId,
+        "fileId" to uploadResult.fileId,
+        "fileUrl" to uploadResult.fileUrl,
+        "webViewLink" to uploadResult.webViewLink,
+        "fileName" to uploadResult.fileName,
+        "uploadedBy" to currentUserId,
+        "uploadedAt" to FieldValue.serverTimestamp()
+    )
+    
+    // 3. Añadir al array de attachments
+    db.collection("asset_incidents")
+        .document(incidentId)
+        .update(
+            mapOf(
+                "attachments" to FieldValue.arrayUnion(newAttachment),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        )
+        .await()
+}
+```
+
+---
+
+### 🔍 Consultas Comunes
+
+#### Listar incidencias de un dispositivo específico
+
+```kotlin
+suspend fun getDeviceIncidents(assetId: String): List<AssetIncident> {
+    val incidents = db.collection("asset_incidents")
+        .whereEqualTo("assetId", assetId)
+        .orderBy("createdAt", Query.Direction.DESCENDING)
+        .get()
+        .await()
+    
+    return incidents.documents.mapNotNull { doc ->
+        doc.toObject(AssetIncident::class.java)?.copy(id = doc.id)
+    }
+}
+```
+
+#### Listar dispositivos con incidencias abiertas
+
+```kotlin
+suspend fun getDevicesWithOpenIncidents(): List<Asset> {
+    val devices = db.collection("assets")
+        .whereGreaterThan("openIncidentsCount", 0)
+        .orderBy("openIncidentsCount", Query.Direction.DESCENDING)
+        .get()
+        .await()
+    
+    return devices.documents.mapNotNull { doc ->
+        doc.toObject(Asset::class.java)?.copy(id = doc.id)
+    }
+}
+```
+
+#### Listar incidencias urgentes de routers
+
+```kotlin
+suspend fun getUrgentRouterIncidents(): List<AssetIncident> {
+    // 1. Obtener IDs de todos los routers
+    val routers = db.collection("assets")
+        .whereEqualTo("deviceType", "ROUTER")
+        .get()
+        .await()
+    
+    val routerIds = routers.documents.map { it.id }
+    
+    if (routerIds.isEmpty()) return emptyList()
+    
+    // 2. Buscar incidencias urgentes de esos routers
+    val incidents = db.collection("asset_incidents")
+        .whereIn("assetId", routerIds)
+        .whereEqualTo("priority", "URGENT")
+        .whereIn("state", listOf("OPEN", "IN_PROGRESS"))
+        .orderBy("createdAt", Query.Direction.DESCENDING)
+        .get()
+        .await()
+    
+    return incidents.documents.mapNotNull { doc ->
+        doc.toObject(AssetIncident::class.java)?.copy(id = doc.id)
+    }
+}
+```
+
+---
+
+### 💡 Casos de Uso Específicos
+
+#### Caso 1: Impresora sin papel
+
+```kotlin
+val incident = CreateAssetIncidentRequest(
+    assetId = "impresora_profes_id",
+    title = "Impresora sin papel",
+    description = "La impresora de la sala de profesores se ha quedado sin papel. Necesita reposición urgente.",
+    priority = "MEDIUM",
+    imageFile = null, // No hace falta foto
+    currentUserId = currentUser.uid
+)
+
+createAssetIncident(incident)
+```
+
+#### Caso 2: Switch con puerto dañado
+
+```kotlin
+val photoFile = File("/storage/emulated/0/Pictures/puerto_roto.jpg")
+
+val incident = CreateAssetIncidentRequest(
+    assetId = "switch_a14_id",
+    title = "Puerto Ethernet dañado",
+    description = "El puerto 8 del switch del aula A14 está físicamente dañado. No se puede conectar ningún cable.",
+    priority = "HIGH",
+    imageFile = photoFile, // ⭐ Foto del puerto dañado
+    currentUserId = currentUser.uid
+)
+
+createAssetIncident(incident)
+```
+
+#### Caso 3: Proyector con lámpara fundida
+
+```kotlin
+val incident = CreateAssetIncidentRequest(
+    assetId = "proyector_a15_id",
+    title = "Lámpara del proyector fundida",
+    description = "El proyector se enciende pero no proyecta imagen. Aparece mensaje de error indicando que la lámpara ha superado su vida útil (${lampHours}h de ${maxHours}h).",
+    priority = "URGENT", // Urgente porque impide dar clase
+    imageFile = errorMessagePhoto,
+    currentUserId = currentUser.uid
+)
+
+createAssetIncident(incident)
+```
+
+---
+
+### 🎨 UI Recomendada para la App
+
+#### Pantalla de Detalle del Dispositivo
+
+```
+┌─────────────────────────────────────────┐
+│ ← Router Cisco RV340                    │
+├─────────────────────────────────────────┤
+│ 📍 Ubicación: Aula A14                  │
+│ 🏷️ SACE: 212334233                      │
+│ ✅ Estado: Correcto                     │
+│                                         │
+│ � Red                                  │
+│ IP: 192.168.1.1                         │
+│ MAC: 00:1A:2B:3C:4D:5E                  │
+│                                         │
+│ ⚠️ Incidencias Abiertas: 2              │ ← Badge destacado
+│                                         │
+│ ┌─────────────────────────────────────┐ │
+│ │ 🔴 ALTA - Sin acceso a internet     │ │
+│ │ Reportada hace 2 horas              │ │
+│ │ Por: Juan Pérez                     │ │
+│ │ 📸 1 foto                            │ │
+│ └─────────────────────────────────────┘ │
+│                                         │
+│ ┌─────────────────────────────────────┐ │
+│ │ 🟡 MEDIA - Velocidad lenta          │ │
+│ │ Reportada hace 1 día                │ │
+│ │ Por: María García                   │ │
+│ │ 💬 3 comentarios                     │ │
+│ └─────────────────────────────────────┘ │
+│                                         │
+│ [+ Reportar Problema]                   │
+└─────────────────────────────────────────┘
+```
+
+#### Formulario de Nueva Incidencia
+
+```
+┌─────────────────────────────────────────┐
+│ ← Reportar Problema                     │
+├─────────────────────────────────────────┤
+│ Dispositivo:                            │
+│ 🌐 Router Cisco RV340 (A14)             │
+│                                         │
+│ Título: *                               │
+│ ┌─────────────────────────────────────┐ │
+│ │ Sin acceso a internet               │ │
+│ └─────────────────────────────────────┘ │
+│                                         │
+│ Descripción: *                          │
+│ ┌─────────────────────────────────────┐ │
+│ │ El router no proporciona acceso a   │ │
+│ │ internet. Las luces del dispositivo │ │
+│ │ parpadean en rojo.                  │ │
+│ │                                     │ │
+│ │                                     │ │
+│ └─────────────────────────────────────┘ │
+│                                         │
+│ Prioridad: *                            │
+│ ○ Baja  ○ Media  ● Alta  ○ Urgente     │
+│                                         │
+│ Foto del problema:                      │
+│ ┌─────────────────────────────────────┐ │
+│ │     [📷 Tomar foto]                 │ │
+│ │     [🖼️ Seleccionar imagen]        │ │
+│ └─────────────────────────────────────┘ │
+│                                         │
+│ [Cancelar]              [Reportar] ✓    │
+└─────────────────────────────────────────┘
+```
+
+---
+
+## �🎯 Recomendaciones para la App
 
 1. **Usa Google Drive API** para las imágenes (consistencia con la web)
 2. **Comprime las imágenes** antes de subirlas (máx 10 MB)
@@ -840,11 +1390,13 @@ match /asset_incidents/{incidentId} {
 5. **Guarda borrador local** antes de subir
 6. **Valida campos** antes de enviar a Firestore
 7. **Usa FieldValue.serverTimestamp()** para las fechas
-8. **Actualiza contador** de incidencias abiertas en assets
+8. **⭐ Actualiza SIEMPRE el contador** de incidencias abiertas en assets
+9. **Muestra badge visual** cuando un dispositivo tiene incidencias
+10. **Permite filtrar** dispositivos por tipo y por incidencias abiertas
 
 ---
 
 **Fecha de creación:** 10 de noviembre de 2025  
-**Versión:** 1.0  
+**Versión:** 1.1  
 **Autor:** Sistema de Inventari INS La Ferreria  
 **Contacto:** Desarrollador de la app Android

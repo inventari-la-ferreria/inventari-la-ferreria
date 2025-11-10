@@ -340,7 +340,7 @@ const PcDetailPage: React.FC = () => {
           <Tab label="Accessoris" />
           <Tab label="Actualitzacions" />
           <Tab label="Historial" />
-          {(user?.role === 'admin' || user?.role === 'teacher') && <Tab label="Incidències" />}
+          <Tab label="Incidències" />
         </Tabs>
         <Divider />
         <Box sx={{ p: 3 }}>
@@ -416,7 +416,15 @@ const PcDetailPage: React.FC = () => {
             </Stack>
           )}
 
-          {tabIndex === 3 && <PcIncidentsPanel pcId={pc.id} />}
+          {tabIndex === 3 && (
+            (user?.role === 'admin' || user?.role === 'teacher') ? (
+              <PcIncidentsPanel pcId={pc.id} />
+            ) : (
+              <Alert severity="info">
+                No tens permisos per veure les incidències
+              </Alert>
+            )
+          )}
 
           {tabIndex === 2 && (
             <ActionHistory pcId={pc.id} />
