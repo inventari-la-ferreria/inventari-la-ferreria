@@ -1,8 +1,7 @@
 ﻿import { useCallback } from 'react';
 import QRCode from 'qrcode';
-import { ref, uploadString } from 'firebase/storage';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { storage, db, auth } from '../../app/firebase';
+import { db, auth } from '../../app/firebase';
 import { generateQrPayload } from './qrParser';
 
 interface QrGeneratorResult {
@@ -90,23 +89,19 @@ export const useQrGenerator = () => {
         }
       }
 
-      // Preparamos la ruta donde se guardará en Storage
-      const qrPath = `qr-codes/${pcId}.png`;
-      const qrRef = ref(storage, qrPath);
-
-      // Subimos la imagen base64 a Firebase Storage
-      await uploadString(qrRef, finalImageUrl, 'data_url');
+      // El QR se genera solo localmente, sin subir a Firebase Storage
+      const qrPath = `qr-codes/${pcId}.png`; // Ruta virtual para compatibilidad
 
       // Registramos la generación en audits
       await logAudit('qr_generate', pcId);
 
-      // Retornamos tanto la URL del QR como su ruta en Storage
+      // Retornamos la URL del QR (data URL local) y una ruta virtual
       return {
         qrUrl: finalImageUrl,
         qrPath: qrPath
       };
     } catch (error) {
-      console.error('Error al generar o Pujar el QR:', error);
+      console.error('Error al generar el QR:', error);
       throw new Error('No s\'ha pogut generar el código QR');
     }
   }, []);
