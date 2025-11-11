@@ -225,6 +225,15 @@ const PcDetailPage: React.FC = () => {
 
   const pc = pcQuery.data;
 
+  // Normalizar campos para vista: soportar esquema nou (specs.*) i legacy (top-level)
+  const viewCpu = (pc as any).specs?.cpu ?? (pc as any).cpu ?? '-';
+  const viewRam = (pc as any).specs?.ram ?? (pc as any).ram ?? (pc as any).ram_gb ?? '-';
+  const viewStorage = (pc as any).specs?.storage
+    ?? ((pc as any).storage_capacity_gb ? `${(pc as any).storage_capacity_gb} GB${(pc as any).storage_type ? ' ' + (pc as any).storage_type : ''}` : (pc as any).storage)
+    ?? '-';
+  const viewGpu = (pc as any).specs?.gpu ?? (pc as any).gpu ?? '';
+  const viewModel = (pc as any).specs?.model ?? (pc as any).model ?? (pc as any).brand_model ?? '-';
+
   return (
     <Stack spacing={3}>
       <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 3, alignItems: { md: 'center' } }}>
@@ -288,29 +297,29 @@ const PcDetailPage: React.FC = () => {
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
               Processador
             </Typography>
-            <Typography variant="h6">{pc.cpu}</Typography>
+            <Typography variant="h6">{viewCpu}</Typography>
           </Paper>
 
           <Paper sx={{ p: 2, bgcolor: 'background.paper' }}>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
               Memòria RAM
             </Typography>
-            <Typography variant="h6">{pc.ram_gb} GB</Typography>
+            <Typography variant="h6">{String(viewRam).toString()} {String(viewRam).toString().includes('GB') ? '' : (viewRam !== '-' ? 'GB' : '')}</Typography>
           </Paper>
 
           <Paper sx={{ p: 2, bgcolor: 'background.paper' }}>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
               Emmagatzematge
             </Typography>
-            <Typography variant="h6">{pc.storage_capacity_gb} GB {pc.storage_type}</Typography>
+            <Typography variant="h6">{viewStorage}</Typography>
           </Paper>
 
-          {pc.gpu && (
+          {viewGpu && (
             <Paper sx={{ p: 2, bgcolor: 'background.paper' }}>
               <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                 Targeta gràfica
               </Typography>
-              <Typography variant="h6">{pc.gpu}</Typography>
+              <Typography variant="h6">{viewGpu}</Typography>
             </Paper>
           )}
 
@@ -318,7 +327,7 @@ const PcDetailPage: React.FC = () => {
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
               Model
             </Typography>
-            <Typography variant="h6">{pc.brand_model}</Typography>
+            <Typography variant="h6">{viewModel}</Typography>
           </Paper>
 
           {/* ✨ Mostrar el número SACE si existeix */}
