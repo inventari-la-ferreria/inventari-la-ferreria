@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import { Close as CloseIcon, Download as DownloadIcon, Refresh as RefreshIcon } from '@mui/icons-material';
 import QRCode from 'qrcode';
+import { generateQrPayload } from '../../qr/qrParser';
 
 interface AssetQrViewerDialogProps {
   open: boolean;
@@ -43,8 +44,8 @@ export const AssetQrViewerDialog = ({
         setIsLoading(true);
         setError(null);
 
-        // Generar QR con enlace directo al activo
-        const content = `${window.location.origin}/assets/${assetId}?src=qr&v=1`;
+        // Generar QR con esquema de texto URN (inv:v1:asset:ID)
+        const content = generateQrPayload('asset', assetId);
         const dataUrl = await QRCode.toDataURL(content, { 
           errorCorrectionLevel: 'H', 
           margin: 2, 
@@ -158,8 +159,8 @@ export const AssetQrViewerDialog = ({
       setIsRegenerating(true);
       setError(null);
       
-      // Regenerar QR con etiqueta actualizada
-      const content = `${window.location.origin}/assets/${assetId}?src=qr&v=${Date.now()}`;
+      // Regenerar QR con esquema de texto URN
+      const content = generateQrPayload('asset', assetId);
       const dataUrl = await QRCode.toDataURL(content, { 
         errorCorrectionLevel: 'H', 
         margin: 2, 

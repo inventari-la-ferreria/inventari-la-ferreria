@@ -9,15 +9,18 @@ export function parseQrPayload(text: string): QrPayload {
 
   // 1) URL format (recommended)
   // https://laferreria-inventory.web.app/pc/PC001?src=qr&v=1
+  // https://laferreria-inventory.web.app/assets/ASSET_ID?src=qr&v=1
   if (/^https?:\/\//i.test(raw)) {
     try {
       const u = new URL(raw);
-      // /pc/PC001 or /inventory/pc/PC001
+      // /pc/PC001 or /inventory/pc/PC001 or /assets/ASSET_ID
       const parts = u.pathname.split('/').filter(Boolean);
-      const i = parts.findIndex(p => p === 'pc' || p === 'component');
+      const i = parts.findIndex(p => p === 'pc' || p === 'component' || p === 'assets');
       if (i >= 0 && parts[i + 1]) {
+        const segment = parts[i];
+        const type = segment === 'assets' ? 'asset' : segment;
         return {
-          type: parts[i] as 'pc' | 'component',
+          type: type as 'pc' | 'component',
           id: normalizeId(parts[i + 1]),
           meta: { src: 'url', v: u.searchParams.get('v') }
         };
@@ -30,8 +33,8 @@ export function parseQrPayload(text: string): QrPayload {
     } catch (_) {}
   }
 
-  // 2) URN v1: inv:v1:pc:PC001
-  if (/^inv:v1:(pc|component):/i.test(raw)) {
+  // 2) URN v1: inv:v1:pc:PC001 o inv:v1:asset:ASSET_ID
+  if (/^inv:v1:(pc|component|asset):/i.test(raw)) {
     const [, , type, id] = raw.split(':');
     return { 
       type: type.toLowerCase() as 'pc' | 'component', 
@@ -44,7 +47,7 @@ export function parseQrPayload(text: string): QrPayload {
   if (raw.startsWith('{') && raw.endsWith('}')) {
     try {
       const obj = JSON.parse(raw);
-      if (obj && (obj.type === 'pc' || obj.type === 'component') && obj.id) {
+      if (obj && (obj.type === 'pc' || obj.type === 'component' || obj.type === 'asset') && obj.id) {
         return { 
           type: obj.type, 
           id: normalizeId(obj.id), 
@@ -58,9 +61,9 @@ export function parseQrPayload(text: string): QrPayload {
   return { type: 'pc', id: normalizeId(raw), meta: { src: 'id' } };
 }
 
-export function generateQrPayload(type: 'pc' | 'component', id: string): string {
-  // Use recommended URL format
-  return `https://laferreria-inventory.web.app/${type}/${id}?src=qr&v=1`;
+export function generateQrPayload(type: 'pc' | 'component' | 'asset', id: string): string {
+  // Use recommended URN format (simple text-based scheme)
+  return `inv:v1:${type}:${id}`;
 }
 
 export default { parseQrPayload, generateQrPayload };
