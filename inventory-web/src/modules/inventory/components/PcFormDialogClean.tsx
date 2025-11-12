@@ -146,13 +146,6 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
         const fromStatus = (pc.status || '').toLowerCase();
         const toStatus = (data.status || '').toLowerCase();
 
-        console.log('💾 PcFormDialog - Guardando cambio:', {
-          tag: data.tag,
-          fromStatus,
-          toStatus,
-          cambioEstado: fromStatus !== toStatus
-        });
-
         await updateDoc(pcRef, pcData);
 
         // Mensaje de log con detalle del cambio de estado si aplica
@@ -161,7 +154,6 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
         if (fromStatus !== toStatus) {
           logMessage = `PC "${data.tag}": ${fromStatus} → ${toStatus}`;
           additionalData = { statusFrom: fromStatus, statusTo: toStatus };
-          console.log('📝 PcFormDialog - Log con cambio de estado:', { logMessage, additionalData });
         }
 
         await logAction(
