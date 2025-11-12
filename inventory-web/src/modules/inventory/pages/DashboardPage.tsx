@@ -16,7 +16,7 @@ export const DashboardPage = () => {
     { name: 'Sense dades', value: 1, color: '#9e9e9e' }
   ];
 
-  // Procesamos las acciones para obtener PCs que salieron de mantenimiento (últimos 7 días)
+  // Procesamos las acciones para obtener PCs que entraron en mantenimiento (últimos 7 días)
   const trendData = (() => {
     // Crear array de los últimos 7 días
     const last7Days = Array.from({ length: 7 }, (_, i) => {
@@ -41,25 +41,25 @@ export const DashboardPage = () => {
       timestamp: a.timestamp
     })));
 
-    // Contar PCs que pasaron de mantenimiento a funcionando por día
+    // Contar PCs que entraron en mantenimiento por día
     const countsByDay = new Map<string, number>();
     
     actions.forEach(action => {
       if (!action.timestamp) return;
       
-      // Detectar cambio de mantenimiento a ok
-      const isMaintenanceResolved = 
+      // Detectar cambio a mantenimiento (desde ok o down hacia maintenance)
+      const isMaintenanceStarted = 
         action.action === 'PC_EDIT' && 
-        action.details && (
-          (action.details.includes('maintenance') && action.details.includes('ok')) ||
-          (action.details.includes('maintenance') && action.details.includes('Funcionant'))
-        );
+        action.details && 
+        action.details.includes('maintenance') &&
+        !action.details.includes('maintenance → ok') &&
+        !action.details.includes('maintenance → down');
       
-      if (isMaintenanceResolved) {
-        console.log('✅ Mantenimiento resuelto encontrado:', action.details);
+      if (isMaintenanceStarted) {
+        console.log('🔧 Mantenimiento iniciado encontrado:', action.details);
       }
       
-      if (!isMaintenanceResolved) return;
+      if (!isMaintenanceStarted) return;
 
       const actionDate = new Date(action.timestamp);
       actionDate.setHours(0, 0, 0, 0);
@@ -68,7 +68,7 @@ export const DashboardPage = () => {
       countsByDay.set(dateKey, (countsByDay.get(dateKey) || 0) + 1);
     });
 
-    console.log('📊 Dashboard - Counts por día:', Object.fromEntries(countsByDay));
+    console.log('📊 Dashboard - Mantenimientos iniciados por día:', Object.fromEntries(countsByDay));
 
     return last7Days.map(date => ({
       date: format(date, 'dd/MM'),
@@ -106,7 +106,7 @@ export const DashboardPage = () => {
         </Paper>
         <Paper sx={{ p: 3, minHeight: 300, display: 'flex', flexDirection: 'column' }}>
           <Typography variant="h6" gutterBottom>
-            Manteniments completats
+            Manteniments iniciats
           </Typography>
           <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center' }}>
             {isLoadingStats ? (
