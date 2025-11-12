@@ -247,9 +247,7 @@ service cloud.firestore {
          request.resource.data.updatedBy == request.auth.uid)
         ||
         // Permitir actualización de openIncidentsCount para gestión de incidencias
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openIncidentsCount', 'updatedAt']) &&
-         request.resource.data.deviceType == resource.data.deviceType &&
-         request.resource.data.status == resource.data.status)
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openIncidentsCount', 'updatedAt'])
       );
       
       // Eliminación: solo admin
