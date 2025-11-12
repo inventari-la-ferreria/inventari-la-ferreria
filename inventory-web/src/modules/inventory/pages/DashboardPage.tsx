@@ -48,14 +48,14 @@ export const DashboardPage = () => {
       if (!action.timestamp) return;
       
       // Detectar cambio a mantenimiento
-      // Formato del log: "PC "PC-001": ok → maintenance" o similar
-      const isMaintenanceStarted = 
-        action.action === 'PC_EDIT' && 
-        action.details && 
-        action.details.includes('→ maintenance');
+      // Opción 1: logs estructurados con additionalData.statusTo === 'maintenance'
+      const structuredMatch = action.action === 'PC_EDIT' && (action as any).additionalData?.statusTo === 'maintenance';
+      // Opción 2: fallback por texto "→ maintenance"
+      const textMatch = action.action === 'PC_EDIT' && action.details && action.details.includes('→ maintenance');
+      const isMaintenanceStarted = structuredMatch || textMatch;
       
       if (isMaintenanceStarted) {
-        console.log('🔧 Mantenimiento iniciado encontrado:', action.details);
+        console.log('🔧 Mantenimiento iniciado encontrado:', action.details || (action as any).additionalData);
       }
       
       if (!isMaintenanceStarted) return;

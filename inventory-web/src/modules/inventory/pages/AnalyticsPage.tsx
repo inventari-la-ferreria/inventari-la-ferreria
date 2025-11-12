@@ -39,11 +39,9 @@ export const AnalyticsPage = () => {
       if (!action.timestamp) return;
       
       // Detectar cambio a mantenimiento
-      // Formato del log: "PC "PC-001": ok → maintenance" o similar
-      const isMaintenanceStarted = 
-        action.action === 'PC_EDIT' && 
-        action.details && 
-        action.details.includes('→ maintenance');
+      const structuredMatch = action.action === 'PC_EDIT' && (action as any).additionalData?.statusTo === 'maintenance';
+      const textMatch = action.action === 'PC_EDIT' && action.details && action.details.includes('→ maintenance');
+      const isMaintenanceStarted = structuredMatch || textMatch;
       
       if (!isMaintenanceStarted) return;
 
