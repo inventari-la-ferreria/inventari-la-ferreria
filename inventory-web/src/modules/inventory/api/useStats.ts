@@ -8,6 +8,7 @@ interface Stats {
   ok: number;
   maintenance: number;
   down: number;
+  retired: number;
 }
 
 interface Action {
@@ -37,6 +38,7 @@ export const useStats = () => {
         ok: pcs.filter((pc) => pc.status === "ok").length,
         maintenance: pcs.filter((pc) => pc.status === "maintenance").length,
         down: pcs.filter((pc) => pc.status === "down").length,
+        retired: pcs.filter((pc) => pc.status === "retired").length,
       } as Stats;
     },
   });

@@ -12,6 +12,7 @@ export const DashboardPage = () => {
     { name: 'Funcionant', value: stats.ok || 0, color: '#4caf50' },
     { name: 'En Manteniment', value: stats.maintenance || 0, color: '#ff9900ff' },
     { name: 'Fora de Servei', value: stats.down || 0, color: '#f44336' },
+    { name: 'Retirats', value: stats.retired || 0, color: '#757575' },
   ] : [
     { name: 'Sense dades', value: 1, color: '#9e9e9e' }
   ];

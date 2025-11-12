@@ -27,7 +27,7 @@ import { logAction } from '../../../services/logs';
 
 const pcSchema = z.object({
   tag: z.string().min(1, 'El tag és obligatori'),
-  status: z.enum(['ok', 'maintenance', 'down'] as const),
+  status: z.enum(['ok', 'maintenance', 'down', 'retired'] as const),
   location: z.string().min(1, 'La ubicació és obligatòria'),
   saceNumber: z.string().optional(),
   specs: z.object({
@@ -58,6 +58,7 @@ const STATUSES: { value: PcStatus; label: string }[] = [
   { value: 'ok', label: 'Correcte' },
   { value: 'maintenance', label: 'Manteniment' },
   { value: 'down', label: 'Avariat' },
+  { value: 'retired', label: 'Retirat' },
 ];
 
 export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps) => {

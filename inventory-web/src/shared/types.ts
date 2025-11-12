@@ -11,7 +11,7 @@ export interface User {
 }
 
 // Estado de PC
-export type PcStatus = 'ok' | 'maintenance' | 'down';
+export type PcStatus = 'ok' | 'maintenance' | 'down' | 'retired';
 
 // PC
 export interface Pc {

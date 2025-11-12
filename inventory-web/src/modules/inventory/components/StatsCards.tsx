@@ -1,5 +1,5 @@
 ﻿import { Box, Paper, Skeleton, Typography } from '@mui/material';
-import { Computer, Warning, Error, CheckCircle } from '@mui/icons-material';
+import { Computer, Warning, Error, CheckCircle, Archive } from '@mui/icons-material';
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../../../app/firebase';
@@ -50,12 +50,13 @@ export const StatsCards = () => {
     ok: pcs.filter(pc => pc.status === 'ok').length,
     maintenance: pcs.filter(pc => pc.status === 'maintenance').length,
     down: pcs.filter(pc => pc.status === 'down').length,
+    retired: pcs.filter(pc => pc.status === 'retired').length,
   };
 
   if (isLoading) {
     return (
-      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
-        {Array.from({ length: 4 }).map((_, index) => (
+      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(5, 1fr)' } }}>
+        {Array.from({ length: 5 }).map((_, index) => (
           <Paper key={index} sx={{ p: 2, borderRadius: 3 }}>
             <Skeleton variant="circular" width={48} height={48} />
             <Skeleton variant="text" height={32} width="60%" sx={{ mt: 2 }} />
@@ -67,7 +68,7 @@ export const StatsCards = () => {
   }
 
   return (
-    <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
+    <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(5, 1fr)' } }}>
       <StatsCard
         title="Total PCs"
         value={stats.total}
@@ -91,6 +92,12 @@ export const StatsCards = () => {
         value={stats.down}
         icon={<Error sx={{ fontSize: 40, color: 'error.main' }} />}
         color="#D32F2F"
+      />
+      <StatsCard
+        title="Retirats"
+        value={stats.retired}
+        icon={<Archive sx={{ fontSize: 40, color: 'text.disabled' }} />}
+        color="#757575"
       />
     </Box>
   );
