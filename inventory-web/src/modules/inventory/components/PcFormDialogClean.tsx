@@ -143,10 +143,16 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
         const pcRef = doc(db, 'pcs', pc.id);
         await updateDoc(pcRef, pcData);
 
+        // Mensaje de log con detalle del cambio de estado si aplica
+        let logMessage = `PC "${data.tag}" actualitzat`;
+        if (pc.status !== data.status) {
+          logMessage = `PC "${data.tag}": ${pc.status} → ${data.status}`;
+        }
+
         await logAction(
           { uid: user.uid, email: user.email || '', displayName: user.displayName || '' },
           'PC_EDIT',
-          `PC "${data.tag}" actualitzat`,
+          logMessage,
           pc.id,
           data.tag
         );
