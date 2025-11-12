@@ -141,16 +141,27 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
       if (pc) {
         // Actualizar PC existente
         const pcRef = doc(db, 'pcs', pc.id);
+
+        // Capturar estados ANTES de actualizar (evita invertir flecha por re-render)
+        const fromStatus = (pc.status || '').toLowerCase();
+        const toStatus = (data.status || '').toLowerCase();
+
+        console.log('💾 PcFormDialog - Guardando cambio:', {
+          tag: data.tag,
+          fromStatus,
+          toStatus,
+          cambioEstado: fromStatus !== toStatus
+        });
+
         await updateDoc(pcRef, pcData);
 
         // Mensaje de log con detalle del cambio de estado si aplica
         let logMessage = `PC "${data.tag}" actualitzat`;
         let additionalData: any | undefined;
-        const fromStatus = (pc.status || '').toLowerCase();
-        const toStatus = (data.status || '').toLowerCase();
         if (fromStatus !== toStatus) {
           logMessage = `PC "${data.tag}": ${fromStatus} → ${toStatus}`;
           additionalData = { statusFrom: fromStatus, statusTo: toStatus };
+          console.log('📝 PcFormDialog - Log con cambio de estado:', { logMessage, additionalData });
         }
 
         await logAction(
@@ -187,7 +198,10 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
         );
       }
 
-      queryClient.invalidateQueries({ queryKey: ['pcs'] });
+  // Refrescar caches relevantes para que los gráficos y listas se actualicen al instante
+  queryClient.invalidateQueries({ queryKey: ['pcs'] });
+  queryClient.invalidateQueries({ queryKey: ['stats'] });
+  queryClient.invalidateQueries({ queryKey: ['latest-actions'] });
       onSuccess();
       onClose();
     } catch (error) {

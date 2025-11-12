@@ -33,12 +33,16 @@ export const DashboardPage = () => {
       }));
     }
 
-    // DEBUG: Ver todas las acciones
+    // DEBUG: Ver todas las acciones PC_EDIT
+    const pcEditActions = actions.filter(a => a.action === 'PC_EDIT');
     console.log('📊 Dashboard - Total acciones:', actions.length);
-    console.log('📊 Dashboard - Primeras 5 acciones:', actions.slice(0, 5).map(a => ({
+    console.log('📊 Dashboard - Acciones PC_EDIT:', pcEditActions.length);
+    console.log('📊 Dashboard - Primeras 10 acciones PC_EDIT completas:', pcEditActions.slice(0, 10).map(a => ({
       action: a.action,
       details: a.details,
-      timestamp: a.timestamp
+      timestamp: a.timestamp,
+      additionalData: (a as any).additionalData,
+      pcTag: (a as any).pcTag
     })));
 
     // Contar PCs que entraron en mantenimiento por día
@@ -49,15 +53,33 @@ export const DashboardPage = () => {
       
       // Detectar cambio a mantenimiento
       // Opción 1: logs estructurados con additionalData.statusTo === 'maintenance'
-  const statusTo = (action as any).additionalData?.statusTo;
-  const structuredMatch = action.action === 'PC_EDIT' && statusTo && String(statusTo).toLowerCase() === 'maintenance';
-  // Opción 2: fallback por texto (case-insensitive) con flecha o guión
-  const lowerDetails = (action.details || '').toLowerCase();
-  const textMatch = action.action === 'PC_EDIT' && lowerDetails && (lowerDetails.includes('→ maintenance') || lowerDetails.includes('-> maintenance'));
+      const additionalData = (action as any).additionalData;
+      const statusTo = additionalData?.statusTo;
+      const structuredMatch = action.action === 'PC_EDIT' && statusTo && String(statusTo).toLowerCase() === 'maintenance';
+      
+      // Opción 2: fallback por texto (case-insensitive) con flecha o guión
+      const lowerDetails = (action.details || '').toLowerCase();
+      const textMatch = action.action === 'PC_EDIT' && lowerDetails && (lowerDetails.includes('→ maintenance') || lowerDetails.includes('-> maintenance'));
+      
       const isMaintenanceStarted = structuredMatch || textMatch;
       
+      if (action.action === 'PC_EDIT') {
+        console.log('🔍 Analizando PC_EDIT:', {
+          details: action.details,
+          additionalData,
+          statusTo,
+          structuredMatch,
+          textMatch,
+          isMaintenanceStarted
+        });
+      }
+      
       if (isMaintenanceStarted) {
-        console.log('🔧 Mantenimiento iniciado encontrado:', action.details || (action as any).additionalData);
+        console.log('✅ Mantenimiento iniciado encontrado:', {
+          details: action.details,
+          additionalData,
+          timestamp: action.timestamp
+        });
       }
       
       if (!isMaintenanceStarted) return;

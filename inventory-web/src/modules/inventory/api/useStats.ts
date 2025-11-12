@@ -45,7 +45,8 @@ export const useStats = () => {
     queryKey: ["latest-actions"],
     queryFn: async () => {
       const actionsRef = collection(db, "actions_log");
-      const q = query(actionsRef, orderBy("timestamp", "desc"), limit(50));
+      // Aumentamos el límite para reducir el riesgo de perder eventos recientes por volumen
+      const q = query(actionsRef, orderBy("timestamp", "desc"), limit(200));
       const snapshot = await getDocs(q);
 
       return snapshot.docs.map((doc) => {
