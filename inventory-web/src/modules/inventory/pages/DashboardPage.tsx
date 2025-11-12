@@ -47,13 +47,12 @@ export const DashboardPage = () => {
     actions.forEach(action => {
       if (!action.timestamp) return;
       
-      // Detectar cambio a mantenimiento (desde ok o down hacia maintenance)
+      // Detectar cambio a mantenimiento
+      // Formato del log: "PC "PC-001": ok → maintenance" o similar
       const isMaintenanceStarted = 
         action.action === 'PC_EDIT' && 
         action.details && 
-        action.details.includes('maintenance') &&
-        !action.details.includes('maintenance → ok') &&
-        !action.details.includes('maintenance → down');
+        action.details.includes('→ maintenance');
       
       if (isMaintenanceStarted) {
         console.log('🔧 Mantenimiento iniciado encontrado:', action.details);
