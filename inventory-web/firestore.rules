@@ -246,8 +246,8 @@ service cloud.firestore {
          request.resource.data.deviceType == resource.data.deviceType && // deviceType no se puede cambiar
          request.resource.data.updatedBy == request.auth.uid)
         ||
-        // Permitir actualización solo de openIncidentsCount y updatedAt para gestión de incidencias
-        (['openIncidentsCount', 'updatedAt'].hasAll(request.resource.data.diff(resource.data).affectedKeys()) &&
+        // Permitir actualización de openIncidentsCount para gestión de incidencias
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openIncidentsCount', 'updatedAt']) &&
          request.resource.data.deviceType == resource.data.deviceType &&
          request.resource.data.status == resource.data.status)
       );
@@ -265,7 +265,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && 
         request.resource.data.keys().hasAll(['assetId', 'title', 'description', 'state', 'priority', 'reportedBy', 'createdAt', 'updatedAt']) &&
         request.resource.data.state == 'OPEN' &&
-        request.resource.data.priority in ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] &&
+        request.resource.data.priority in ['low', 'medium', 'high', 'urgent', 'LOW', 'MEDIUM', 'HIGH', 'URGENT'] &&
         request.resource.data.reportedBy == request.auth.uid;
       
       // Actualización: el reportero puede actualizar título/descripción, técnicos todo
