@@ -42,7 +42,14 @@ export const StatusChart = ({ data }: Props) => {
               backgroundColor: theme.palette.background.paper,
               border: `1px solid ${theme.palette.divider}`,
               borderRadius: 1,
-              boxShadow: theme.shadows[3]
+              boxShadow: theme.shadows[3],
+              color: theme.palette.text.primary
+            }}
+            labelStyle={{
+              color: theme.palette.text.primary
+            }}
+            itemStyle={{
+              color: theme.palette.text.primary
             }}
           />
           <Legend 

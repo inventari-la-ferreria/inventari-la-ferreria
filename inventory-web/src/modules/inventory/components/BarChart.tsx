@@ -67,6 +67,13 @@ export const BarChart = ({ data, color }: BarChartProps) => {
               border: `1px solid ${theme.palette.divider}`,
               borderRadius: 8,
               padding: '8px 12px',
+              color: theme.palette.text.primary
+            }}
+            labelStyle={{
+              color: theme.palette.text.primary
+            }}
+            itemStyle={{
+              color: theme.palette.text.primary
             }}
             formatter={(value: number) => [`${value} acciones`, 'Total']}
           />

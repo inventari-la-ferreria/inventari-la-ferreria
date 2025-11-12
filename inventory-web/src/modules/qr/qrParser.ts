@@ -7,7 +7,37 @@ function normalizeId(str: string): string {
 export function parseQrPayload(text: string): QrPayload {
   const raw = text.trim();
 
-  // 1) URL format (recommended)
+  // 1) Legacy LFI scheme: LFI://pc/PC001 o LFI://asset/ABC123
+  if (/^LFI:\/\//i.test(raw)) {
+    try {
+      const withoutScheme = raw.substring(6); // Quitar "LFI://"
+      const parts = withoutScheme.split('/').filter(Boolean);
+      if (parts.length >= 2) {
+        const type = parts[0].toLowerCase();
+        const id = parts.slice(1).join('/');
+        
+        if (type === 'pc' || type === 'component' || type === 'asset') {
+          return {
+            type: type as 'pc' | 'component',
+            id: normalizeId(id),
+            meta: { src: 'lfi-legacy' }
+          };
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 2) URN v1: inv:v1:asset:ABC123 (nuevo formato para assets)
+  if (/^inv:v1:(pc|component|asset):/i.test(raw)) {
+    const [, , type, id] = raw.split(':');
+    return { 
+      type: type.toLowerCase() as 'pc' | 'component', 
+      id: normalizeId(id), 
+      meta: { src: 'urn' } 
+    };
+  }
+
+  // 3) URL format
   // https://laferreria-inventory.web.app/pc/PC001?src=qr&v=1
   // https://laferreria-inventory.web.app/assets/ASSET_ID?src=qr&v=1
   if (/^https?:\/\//i.test(raw)) {
@@ -33,17 +63,7 @@ export function parseQrPayload(text: string): QrPayload {
     } catch (_) {}
   }
 
-  // 2) URN v1: inv:v1:pc:PC001 o inv:v1:asset:ASSET_ID
-  if (/^inv:v1:(pc|component|asset):/i.test(raw)) {
-    const [, , type, id] = raw.split(':');
-    return { 
-      type: type.toLowerCase() as 'pc' | 'component', 
-      id: normalizeId(id), 
-      meta: { src: 'urn' } 
-    };
-  }
-
-  // 3) JSON format
+  // 4) JSON format
   if (raw.startsWith('{') && raw.endsWith('}')) {
     try {
       const obj = JSON.parse(raw);
@@ -57,13 +77,18 @@ export function parseQrPayload(text: string): QrPayload {
     } catch (_) {}
   }
 
-  // 4) Direct ID → assume PC
+  // 5) Direct ID → assume PC
   return { type: 'pc', id: normalizeId(raw), meta: { src: 'id' } };
 }
 
 export function generateQrPayload(type: 'pc' | 'component' | 'asset', id: string): string {
-  // Use recommended URN format (simple text-based scheme)
-  return `inv:v1:${type}:${id}`;
+  // PCs y components usan formato legacy LFI:// para compatibilidad con app Android
+  // Assets usan URN moderno
+  if (type === 'asset') {
+    return `inv:v1:asset:${id}`;
+  } else {
+    return `LFI://${type}/${id}`;
+  }
 }
 
 export default { parseQrPayload, generateQrPayload };

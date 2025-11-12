@@ -38,6 +38,13 @@ export const LineChart = ({ data }: LineChartProps) => {
             contentStyle={{
               backgroundColor: theme.palette.background.paper,
               border: `1px solid ${theme.palette.divider}`,
+              color: theme.palette.text.primary
+            }}
+            labelStyle={{
+              color: theme.palette.text.primary
+            }}
+            itemStyle={{
+              color: theme.palette.text.primary
             }}
           />
           <Line
