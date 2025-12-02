@@ -1,5 +1,5 @@
 ﻿// Roles de usuario
-export type UserRole = 'admin' | 'teacher' | 'intern' | 'student';
+export type UserRole = 'admin' | 'operator' | 'consultant';
 
 // Usuario
 export interface User {
@@ -8,6 +8,7 @@ export interface User {
   displayName: string;
   role: UserRole;
   photoURL?: string;
+  lastSeenWhatsNewVersion?: string;
 }
 
 // Estado de PC
@@ -23,13 +24,21 @@ export interface Pc {
   cpu: string;
   gpu?: string;
   ram_gb: number;
+  ram_type?: string; // DDR3, DDR4, DDR5
   storage_capacity_gb: number;
-  storage_type: string;
+  storage_type: string; // HDD, SSD, NVMe
   brand_model: string;
   qrPath?: string;
   saceNumber?: string; // ✨ Número de serie SACE (Generalitat)
   createdAt?: Date | null;
   updatedAt?: Date | null;
+  updateStatus?: {
+    message: string;
+    status: string;
+    timestamp: any; // Timestamp or Date
+    updatedAt: any; // Timestamp or Date
+  };
+  examMode?: boolean;
 }
 
 // Especificaciones de PC
@@ -43,15 +52,15 @@ export interface PcSpecs {
 }
 
 // Tipos de componentes
-export type ComponentType = 
-  | 'cpu' 
-  | 'gpu' 
-  | 'ram' 
-  | 'storage' 
-  | 'motherboard' 
-  | 'psu' 
-  | 'case' 
-  | 'cooling' 
+export type ComponentType =
+  | 'cpu'
+  | 'gpu'
+  | 'ram'
+  | 'storage'
+  | 'motherboard'
+  | 'psu'
+  | 'case'
+  | 'cooling'
   | 'peripheral'
   | 'other';
 
@@ -119,7 +128,7 @@ export interface Upgrade {
 
 // Registro de acciones
 // Registro de acciones
-export type ActionType = 
+export type ActionType =
   | 'status_change'      // Cambio de estado de PC
   | 'component_add'      // Añadir componente (obsoleto)
   | 'component_remove'   // Quitar componente (obsoleto)
@@ -151,6 +160,7 @@ export type ActionType =
   | 'QR_SHARE'         // Compartir QR
   | 'EXPORT_QR_BULK'   // Exportar QRs en masa
   | 'USER_INVITE'      // Invitación de usuario
+  | 'USER_INVITE_REMINDER' // Recordatorio de invitación
   | 'USER_REVOKE'      // Revocación de usuario
   | 'ROLE_CHANGE'      // Cambio de rol de usuario
   | 'QR_SCAN'          // Escaneo de QR (acción de escáner)
@@ -207,7 +217,8 @@ export interface IncidentChange {
 // Incidencia
 export interface Incident {
   id: string;
-  pcId: string;
+  pcId?: string;
+  classroomId?: string;
   title: string;
   description: string;
   status: IncidentStatus;
@@ -255,7 +266,7 @@ export interface IncidentAttachment {
 /**
  * Tipus de dispositiu suportat
  */
-export type DeviceType = 
+export type DeviceType =
   | 'PC'
   | 'MONITOR'
   | 'ROUTER'
@@ -366,15 +377,15 @@ export interface OtherSpecs {
 /**
  * Unió de tots els tipus d'especificacions
  */
-export type AssetSpecs = 
-  | PcSpecsForAsset 
-  | MonitorSpecs 
-  | RouterSpecs 
-  | SwitchSpecs 
-  | PrinterSpecs 
-  | ProjectorSpecs 
-  | ApSpecs 
-  | NasSpecs 
+export type AssetSpecs =
+  | PcSpecsForAsset
+  | MonitorSpecs
+  | RouterSpecs
+  | SwitchSpecs
+  | PrinterSpecs
+  | ProjectorSpecs
+  | ApSpecs
+  | NasSpecs
   | OtherSpecs;
 
 /**
@@ -395,41 +406,55 @@ export interface NetworkConfig {
  */
 export interface Asset {
   id: string;
-  saceId: string;            // Identificador SACE únic
+  saceId: string;            // Identificador SACE únic (manual)
+  inventoryId?: string;      // Identificador intern automàtic (etiqueta)
   deviceType: DeviceType;
-  
+
   // Dades bàsiques
   brand?: string;
   model?: string;
   serialNumber?: string;
-  
+
   // Ubicació
   room?: string;
   building?: string;
   owner?: string;            // UID del propietari/responsable
-  
+
   // Estat i metadades
   status: AssetStatus;
   tags?: string[];           // Etiquetes lliures (pissarra, laboratori...)
   notes?: string;
-  
+
   // Especificacions condicionals segons deviceType
   specs?: AssetSpecs;
-  
+
   // Configuració de xarxa (opcional)
   network?: NetworkConfig;
-  
+
   // Comptadors i referències
   openIncidentsCount: number;
-  
+
   // QR opcional (igual que en PCs: ruta en Firebase Storage)
   qrPath?: string;
-  
+
   // Timestamps
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;         // UID del creador
   updatedBy: string;         // UID de l'últim editor
+}
+
+/**
+ * Filtres per a la cerca d'actius
+ */
+export interface AssetFilters {
+  search?: string;
+  deviceType?: DeviceType;
+  status?: AssetStatus;
+  room?: string;
+  building?: string;
+  brand?: string;
+  hasOpenIncidents?: boolean;
 }
 
 /**
@@ -448,26 +473,26 @@ export type AssetIncidentPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 export interface AssetIncident {
   id: string;
   assetId: string;           // Referència a assets/{assetId}
-  
+
   // Dades de la incidència
   title: string;
   description: string;
   state: AssetIncidentState;
   priority: AssetIncidentPriority;
-  
+
   // Responsable i seguiment
   reportedBy: string;        // UID del reporter
   assignedTo?: string;       // UID del tècnic assignat
-  
+
   // Resolució
   resolution?: string;       // Descripció de la solució
   resolvedAt?: Date;
   resolvedBy?: string;       // UID de qui va resoldre
-  
+
   // Adjunts i comentaris
   attachments?: IncidentAttachment[];
   commentsCount?: number;
-  
+
   // Timestamps
   createdAt: Date;
   updatedAt: Date;
@@ -488,7 +513,7 @@ export interface AssetIncidentComment {
 /**
  * Tipus d'acció per al registre d'auditoria d'actius
  */
-export type AssetActionType = 
+export type AssetActionType =
   | 'ASSET_CREATE'
   | 'ASSET_UPDATE'
   | 'ASSET_DELETE'
@@ -514,11 +539,11 @@ export interface AssetActionLog {
   action: AssetActionType;
   targetType: AssetTargetType;
   targetId: string;          // ID de l'objectiu (assetId, incidentId...)
-  
+
   // Dades contextuals
   payload?: Record<string, any>;  // Dades addicionals (abans/després, etc.)
   message?: string;          // Missatge llegible per humans
-  
+
   // Metadades
   timestamp: Date;
   ip?: string;               // IP de l'usuari

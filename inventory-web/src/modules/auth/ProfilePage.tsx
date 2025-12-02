@@ -1,16 +1,17 @@
-﻿import { Avatar, Box, Paper, Stack, Typography, Button } from '@mui/material';
+﻿import { Avatar, Box, Paper, Stack, Typography, Button, useMediaQuery } from '@mui/material';
 import { LogoutButton } from './LogoutButton';
 import { useAuth } from './useAuth';
 import { CacheResetDialog } from '../../shared/ui/CacheResetDialog';
 import { useState } from 'react';
 
 export const ProfilePage = () => {
+  const isMobile = useMediaQuery('(max-width:480px)');
   const { user } = useAuth();
   const [cacheDialogOpen, setCacheDialogOpen] = useState(false);
 
   return (
-    <Stack spacing={3}>
-      <Typography variant="h4">Perfil</Typography>
+    <Stack spacing={3} sx={{ p: { xs: 2, md: 0 } }}>
+      <Typography variant={isMobile ? "h5" : "h4"}>Perfil</Typography>
       <Paper
         sx={{
           p: 3,
@@ -37,9 +38,15 @@ export const ProfilePage = () => {
           </Typography>
         </Box>
 
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" color="warning" onClick={() => setCacheDialogOpen(true)}>
-            Netejar Memòria Cau
+        <Stack direction={isMobile ? "column" : "row"} spacing={1} sx={{ width: isMobile ? '100%' : 'auto' }}>
+          <Button 
+            variant="outlined" 
+            color="warning" 
+            onClick={() => setCacheDialogOpen(true)}
+            size={isMobile ? "small" : "medium"}
+            fullWidth={isMobile}
+          >
+            {isMobile ? 'Netejar Cau' : 'Netejar Memòria Cau'}
           </Button>
           <LogoutButton />
         </Stack>

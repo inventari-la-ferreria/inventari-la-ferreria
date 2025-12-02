@@ -1,17 +1,18 @@
-import { 
-  collection, 
-  doc, 
-  getDoc, 
-  getDocs, 
-  addDoc, 
-  updateDoc, 
-  deleteDoc, 
-  query, 
-  where, 
-  orderBy, 
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  orderBy,
   limit,
   startAfter,
   Timestamp,
+  addDoc,
   type QueryConstraint,
   type DocumentSnapshot
 } from 'firebase/firestore';
@@ -29,9 +30,9 @@ const ASSETS_COLLECTION = 'assets';
 /**
  * Converteix un document de Firestore a Asset
  */
-function docToAsset(docSnap: DocumentSnapshot): Asset | null {
+export function docToAsset(docSnap: DocumentSnapshot): Asset | null {
   if (!docSnap.exists()) return null;
-  
+
   const data = docSnap.data();
   return {
     id: docSnap.id,
@@ -47,16 +48,16 @@ function docToAsset(docSnap: DocumentSnapshot): Asset | null {
  */
 function assetToFirestore(asset: Partial<Asset>) {
   const { id, createdAt, updatedAt, ...rest } = asset;
-  
+
   // Eliminar camps undefined recursivament
   const cleanObject = (obj: any): any => {
     if (obj === null || obj === undefined) return undefined;
     if (typeof obj !== 'object') return obj;
     if (Array.isArray(obj)) return obj.map(cleanObject).filter(v => v !== undefined);
-    
+
     return Object.entries(obj).reduce((acc, [key, value]) => {
       if (value === undefined) return acc;
-      
+
       if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
         const cleaned = cleanObject(value);
         if (Object.keys(cleaned).length > 0) {
@@ -65,13 +66,13 @@ function assetToFirestore(asset: Partial<Asset>) {
       } else if (value !== undefined) {
         acc[key] = value;
       }
-      
+
       return acc;
     }, {} as any);
   };
-  
+
   const cleaned = cleanObject(rest);
-  
+
   return {
     ...cleaned,
     ...(createdAt && { createdAt: Timestamp.fromDate(createdAt) }),
@@ -110,9 +111,19 @@ export async function createAsset(
       ...asset,
       openIncidentsCount: 0,
     });
-    
+
     if (!validation.success) {
       throw new Error(`Validació fallida: ${validation.error.message}`);
+    }
+
+    // Verificar si ja existeix un actiu amb aquest ID SACE (si s'ha proporcionat)
+    if (asset.saceId) {
+      const q = query(collection(db, ASSETS_COLLECTION), where('saceId', '==', asset.saceId));
+      const querySnapshot = await getDocs(q);
+
+      if (!querySnapshot.empty) {
+        throw new Error(`Ja existeix un actiu amb l'ID SACE ${asset.saceId}`);
+      }
     }
 
     const now = new Date();
@@ -125,19 +136,17 @@ export async function createAsset(
       updatedBy: currentUserId,
     };
 
-    const docRef = await addDoc(
-      collection(db, ASSETS_COLLECTION),
-      assetToFirestore(assetData)
-    );
+    // Usar addDoc para generar ID automático de Firestore
+    const docRef = await addDoc(collection(db, ASSETS_COLLECTION), assetToFirestore(assetData));
 
     // Registrar acció
     await logAssetAction({
       actorUid: currentUserId,
       action: 'ASSET_CREATE',
       targetType: 'ASSET',
-      targetId: docRef.id,
-      message: `Asset creat: ${asset.saceId} (${asset.deviceType})`,
-      payload: { assetData },
+      targetId: docRef.id, // Usar el ID generado
+      message: `Asset creat: ${asset.saceId || 'Sense SACE'} (${asset.deviceType})`,
+      payload: { assetData: { ...assetData, id: docRef.id } },
     });
 
     return docRef.id;
@@ -187,9 +196,9 @@ export async function updateAsset(
       targetType: 'ASSET',
       targetId: assetId,
       message: `Asset actualitzat: ${currentAsset.saceId} - camps: ${changedFields}`,
-      payload: { 
-        before: currentAsset, 
-        after: updates 
+      payload: {
+        before: currentAsset,
+        after: updates
       },
     });
   } catch (error) {
@@ -234,6 +243,60 @@ export async function deleteAsset(assetId: string, currentUserId: string): Promi
 // FUNCIONS DE CERCA I FILTRAT
 // ============================================================================
 
+/**
+ * Genera el següent ID automàtic per a un tipus de dispositiu
+ * Format: PREFIX-XXXXX (ex: MO-00001)
+ */
+export async function getNextAssetTag(deviceType: DeviceType): Promise<string> {
+  try {
+    // Definir prefixos per tipus
+    const prefixes: Record<DeviceType, string> = {
+      'MONITOR': 'MO',
+      'ROUTER': 'RT',
+      'SWITCH': 'SW',
+      'PRINTER': 'PR',
+      'PROJECTOR': 'PJ',
+      'AP': 'AP',
+      'NAS': 'NA',
+      'PC': 'PC', // Encara que els PCs tenen el seu propi sistema, ho incloem per consistència
+      'OTHER': 'OT'
+    };
+
+    const prefix = prefixes[deviceType] || 'OT';
+
+    // Obtenir tots els actius d'aquest tipus per trobar el màxim
+    // Logic: Query `assets` collection for `inventoryId` starting with prefix, find max number, increment.
+    const q = query(
+      collection(db, ASSETS_COLLECTION),
+      where('deviceType', '==', deviceType)
+    );
+
+    const snapshot = await getDocs(q);
+    let maxNumber = 0;
+
+    snapshot.docs.forEach(doc => {
+      const data = doc.data();
+      const inventoryId = data.inventoryId || '';
+
+      // Verificar si segueix el format PREFIX-XXXXX
+      if (inventoryId.startsWith(`${prefix}-`)) {
+        const numberPart = inventoryId.split('-')[1];
+        const number = parseInt(numberPart, 10);
+        if (!isNaN(number) && number > maxNumber) {
+          maxNumber = number;
+        }
+      }
+    });
+
+    const nextNumber = maxNumber + 1;
+    return `${prefix}-${String(nextNumber).padStart(5, '0')}`;
+  } catch (error) {
+    console.error('Error generant següent ID:', error);
+    // Fallback amb timestamp si falla
+    return `${deviceType.substring(0, 2)}-${Date.now().toString().slice(-5)}`;
+  }
+}
+
 export interface AssetFilters {
   deviceType?: DeviceType | DeviceType[];
   status?: AssetStatus | AssetStatus[];
@@ -241,7 +304,7 @@ export interface AssetFilters {
   building?: string;
   owner?: string;
   tags?: string[];
-  searchTerm?: string; // Busca per saceId, brand, model, serialNumber
+  searchTerm?: string;
 }
 
 export interface AssetListOptions {
@@ -340,8 +403,9 @@ export async function listAssets(options: AssetListOptions = {}): Promise<{
     let filteredAssets = assets;
     if (filters.searchTerm) {
       const term = filters.searchTerm.toLowerCase();
-      filteredAssets = assets.filter(asset => 
+      filteredAssets = assets.filter(asset =>
         asset.saceId.toLowerCase().includes(term) ||
+        asset.inventoryId?.toLowerCase().includes(term) ||
         asset.brand?.toLowerCase().includes(term) ||
         asset.model?.toLowerCase().includes(term) ||
         asset.serialNumber?.toLowerCase().includes(term) ||
@@ -371,7 +435,7 @@ export async function getAssetBySaceId(saceId: string): Promise<Asset | null> {
       limit(1)
     );
     const querySnapshot = await getDocs(q);
-    
+
     if (querySnapshot.empty) {
       return null;
     }
@@ -394,7 +458,7 @@ export async function getAssetsStats(): Promise<{
 }> {
   try {
     const querySnapshot = await getDocs(collection(db, ASSETS_COLLECTION));
-    
+
     const stats = {
       total: querySnapshot.size,
       byDeviceType: {} as Record<DeviceType, number>,

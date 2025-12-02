@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sincronització PCs amb Aules</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #1a1a1a;
+      color: #e0e0e0;
+    }
+    h1 {
+      color: #bb86fc;
+      border-bottom: 2px solid #bb86fc;
+      padding-bottom: 10px;
+    }
+    .status {
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 8px;
+      background: #2d2d2d;
+      border-left: 4px solid #03dac6;
+    }
+    .error {
+      border-left-color: #cf6679;
+      background: #3a2828;
+    }
+    .success {
+      border-left-color: #03dac6;
+      background: #1e3a38;
+    }
+    .warning {
+      border-left-color: #ffc107;
+      background: #3a3228;
+    }
+    button {
+      background: #bb86fc;
+      color: #000;
+      border: none;
+      padding: 12px 24px;
+      font-size: 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      margin: 10px 5px;
+    }
+    button:hover {
+      background: #c998ff;
+    }
+    button:disabled {
+      background: #555;
+      cursor: not-allowed;
+      color: #999;
+    }
+    #log {
+      background: #0d0d0d;
+      padding: 15px;
+      border-radius: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      max-height: 500px;
+      overflow-y: auto;
+      margin-top: 20px;
+      border: 1px solid #333;
+    }
+    .log-entry {
+      margin: 5px 0;
+      padding: 3px 0;
+    }
+    .pc-tag {
+      color: #03dac6;
+      font-weight: bold;
+    }
+    .classroom-name {
+      color: #bb86fc;
+      font-weight: bold;
+    }
+    .count {
+      color: #ffc107;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h1>🔄 Sincronització PCs amb Aules</h1>
+  
+  <div class="status">
+    <strong>📝 Aquest script sincronitza:</strong>
+    <ul>
+      <li>Busca tots els PCs que tenen un valor en el camp <code>location</code></li>
+      <li>Troba l'aula amb el mateix nom</li>
+      <li>Afegeix l'ID del PC a l'array <code>assignedPCs</code> de l'aula</li>
+    </ul>
+  </div>
+
+  <button id="syncBtn" onclick="syncPCsToClassrooms()">🚀 Iniciar Sincronització</button>
+  <button onclick="clearLog()">🗑️ Netejar Log</button>
+
+  <div id="log"></div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { 
+      getFirestore, 
+      collection, 
+      getDocs, 
+      doc, 
+      updateDoc,
+      query,
+      where,
+      Timestamp
+    } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+    import { 
+      getAuth, 
+      onAuthStateChanged 
+    } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+
+    // Configuració Firebase (mateixa que a firebase.ts)
+    const firebaseConfig = {
+      apiKey: "AIzaSyCJjqrE6nxW5jCy8r9hhz80pKbCMYHwCBk",
+      authDomain: "laferreria-inventari.firebaseapp.com",
+      projectId: "laferreria-inventari",
+      storageBucket: "laferreria-inventari.firebasestorage.app",
+      messagingSenderId: "425169464516",
+      appId: "1:425169464516:web:6e82c5b5cbda63d6ec2b62"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    function log(message, type = 'info') {
+      const logDiv = document.getElementById('log');
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type}`;
+      entry.innerHTML = message;
+      logDiv.appendChild(entry);
+      logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    window.clearLog = function() {
+      document.getElementById('log').innerHTML = '';
+    };
+
+    window.syncPCsToClassrooms = async function() {
+      const btn = document.getElementById('syncBtn');
+      btn.disabled = true;
+      clearLog();
+
+      log('🚀 <strong>Iniciant sincronització de PCs amb aules...</strong>\n', 'info');
+
+      try {
+        // 1. Obtener todas las aulas
+        log('📚 Carregant aules...', 'info');
+        const classroomsSnapshot = await getDocs(collection(db, 'classrooms'));
+        const classroomsMap = new Map();
+        
+        classroomsSnapshot.forEach(doc => {
+          const data = doc.data();
+          classroomsMap.set(data.name, {
+            id: doc.id,
+            name: data.name,
+            currentPCs: data.assignedPCs || []
+          });
+        });
+
+        log(`✅ Trobades <span class="count">${classroomsMap.size}</span> aules\n`, 'success');
+
+        // 2. Obtener todos los PCs con ubicación
+        log('💻 Carregant PCs...', 'info');
+        const pcsSnapshot = await getDocs(collection(db, 'pcs'));
+        const pcsByClassroom = new Map();
+        let totalPCs = 0;
+
+        pcsSnapshot.forEach(doc => {
+          const data = doc.data();
+          totalPCs++;
+          if (data.location && data.location.trim() !== '') {
+            if (!pcsByClassroom.has(data.location)) {
+              pcsByClassroom.set(data.location, []);
+            }
+            pcsByClassroom.get(data.location).push({
+              id: doc.id,
+              tag: data.tag,
+              location: data.location
+            });
+          }
+        });
+
+        const pcsWithLocation = Array.from(pcsByClassroom.values()).flat().length;
+        log(`✅ Trobats <span class="count">${totalPCs}</span> PCs en total`, 'success');
+        log(`📍 PCs amb ubicació: <span class="count">${pcsWithLocation}</span>\n`, 'success');
+
+        // 3. Actualizar cada aula con sus PCs
+        let updatedClassrooms = 0;
+        let totalPCsAssigned = 0;
+
+        for (const [classroomName, pcs] of pcsByClassroom.entries()) {
+          const classroom = classroomsMap.get(classroomName);
+          
+          if (classroom) {
+            // Obtener IDs de PCs que deben estar asignados
+            const pcIds = pcs.map(pc => pc.id);
+            
+            // Filtrar duplicados
+            const uniquePCIds = [...new Set([...classroom.currentPCs, ...pcIds])];
+            
+            // Actualizar aula si hay cambios
+            if (uniquePCIds.length !== classroom.currentPCs.length || 
+                !uniquePCIds.every(id => classroom.currentPCs.includes(id))) {
+              
+              await updateDoc(doc(db, 'classrooms', classroom.id), {
+                assignedPCs: uniquePCIds,
+                updatedAt: Timestamp.now()
+              });
+
+              log(`✅ <span class="classroom-name">${classroomName}</span>: <span class="count">${uniquePCIds.length}</span> PCs assignats`, 'success');
+              pcs.forEach(pc => {
+                log(`&nbsp;&nbsp;&nbsp;- <span class="pc-tag">${pc.tag}</span>`, 'success');
+              });
+              log('', 'info');
+
+              updatedClassrooms++;
+              totalPCsAssigned += uniquePCIds.length;
+            } else {
+              log(`⏭️ <span class="classroom-name">${classroomName}</span>: Ja està sincronitzat (<span class="count">${uniquePCIds.length}</span> PCs)`, 'info');
+            }
+          } else {
+            log(`⚠️ Aula "<span class="classroom-name">${classroomName}</span>" no trobada en la BD (<span class="count">${pcs.length}</span> PCs assignats)`, 'warning');
+            pcs.forEach(pc => {
+              log(`&nbsp;&nbsp;&nbsp;- <span class="pc-tag">${pc.tag}</span>: ${pc.location}`, 'warning');
+            });
+            log('', 'info');
+          }
+        }
+
+        log('\n✨ <strong>Sincronització completada!</strong>', 'success');
+        log(`📊 <strong>Resum:</strong>`, 'success');
+        log(`&nbsp;&nbsp;&nbsp;- Aules actualitzades: <span class="count">${updatedClassrooms}</span>`, 'success');
+        log(`&nbsp;&nbsp;&nbsp;- Total PCs assignats: <span class="count">${totalPCsAssigned}</span>`, 'success');
+
+      } catch (error) {
+        log(`\n❌ <strong>Error en la sincronització:</strong> ${error.message}`, 'error');
+        console.error(error);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    // Verificar autenticación
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        log(`✅ Autenticat com: ${user.email}`, 'success');
+      } else {
+        log('⚠️ No estàs autenticat. Si vols iniciar sessió, obre la pàgina principal de la app.', 'warning');
+        log('⚠️ Redirigint a la pàgina de login...', 'warning');
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 2000);
+      }
+    });
+  </script>
+</body>
+</html>

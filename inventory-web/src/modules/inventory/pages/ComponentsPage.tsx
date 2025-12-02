@@ -15,6 +15,10 @@ import {
   Chip,
   Stack,
   CircularProgress,
+  useMediaQuery,
+  Card,
+  CardContent,
+  CardActions,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -51,6 +55,7 @@ const componentTypes: Record<string, string> = {
 };
 
 export const ComponentsPage = () => {
+  const isMobile = useMediaQuery('(max-width:480px)');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDeletedDialogOpen, setIsDeletedDialogOpen] = useState(false);
   const [selectedComponent, setSelectedComponent] = useState<Component | null>(null);
@@ -160,9 +165,9 @@ export const ComponentsPage = () => {
   };
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" gutterBottom>
+    <Box sx={{ p: { xs: 2, md: 3 } }}>
+      <Box sx={{ mb: 3 }}>
+        <Typography variant={isMobile ? "h5" : "h4"} gutterBottom>
           Accessoris
         </Typography>
         <Typography variant="body2" color="text.secondary">
@@ -170,33 +175,41 @@ export const ComponentsPage = () => {
         </Typography>
       </Box>
 
-      <Paper sx={{ p: 3 }}>
-        <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between" mb={3}>
-          <Typography variant="h6">Llista d'accessoris</Typography>
-          <div>
+      <Paper sx={{ p: { xs: 2, md: 3 } }}>
+        <Stack direction={isMobile ? "column" : "row"} spacing={2} alignItems={isMobile ? "stretch" : "center"} justifyContent="space-between" mb={3}>
+          <Typography variant={isMobile ? "subtitle1" : "h6"}>Llista d'accessoris</Typography>
+          <Stack direction={isMobile ? "column" : "row"} spacing={1} sx={{ width: isMobile ? '100%' : 'auto' }}>
             {user?.role === 'admin' && (
-              <Button variant="outlined" sx={{ mr: 1 }} onClick={() => setIsDeletedDialogOpen(true)}>
-                Accessoris eliminats
+              <Button 
+                variant="outlined" 
+                onClick={() => setIsDeletedDialogOpen(true)}
+                size={isMobile ? "small" : "medium"}
+                fullWidth={isMobile}
+              >
+                {isMobile ? 'Eliminats' : 'Accessoris eliminats'}
               </Button>
             )}
-            {(user?.role === 'admin' || user?.role === 'teacher' || user?.role === 'intern') && (
+            {(user?.role === 'admin' || user?.role === 'operator') && (
               <Button
                 variant="outlined"
-                sx={{ mr: 1 }}
                 onClick={handleAddTemplates}
                 disabled={isBulkLoading}
+                size={isMobile ? "small" : "medium"}
+                fullWidth={isMobile}
               >
-                {isBulkLoading ? <CircularProgress size={18} /> : 'Afegir plantilles'}
+                {isBulkLoading ? <CircularProgress size={18} /> : isMobile ? 'Plantilles' : 'Afegir plantilles'}
               </Button>
             )}
             <Button
               variant="contained"
-              startIcon={<AddIcon />}
+              startIcon={!isMobile && <AddIcon />}
               onClick={() => setIsDialogOpen(true)}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
             >
-              Nou accessori
+              {isMobile ? '+ Nou' : 'Nou accessori'}
             </Button>
-          </div>
+          </Stack>
         </Stack>
 
         {error ? (
@@ -209,6 +222,53 @@ export const ComponentsPage = () => {
           </Box>
         ) : !components?.length ? (
           <Alert severity="info">No hi ha components registrats</Alert>
+        ) : isMobile ? (
+          <Stack spacing={2}>
+            {components.map((component) => (
+              <Card key={component.id}>
+                <CardContent>
+                  <Stack spacing={1}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                      <Box>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                          {component.name}
+                        </Typography>
+                        {component.serialNumber && (
+                          <Typography variant="caption" color="text.secondary">
+                            S/N: {component.serialNumber}
+                          </Typography>
+                        )}
+                      </Box>
+                      <Chip
+                        label={component.status === 'active' ? 'Actiu' : 'Recanvi'}
+                        color={component.status === 'active' ? 'success' : 'info'}
+                        size="small"
+                      />
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      🏷️ {componentTypes[component.type]}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      💻 {component.pcId || 'No assignat'}
+                    </Typography>
+                    {component.installDate && (
+                      <Typography variant="caption" color="text.secondary">
+                        📅 {format(component.installDate, "d 'de' MMMM 'de' yyyy", { locale: ca })}
+                      </Typography>
+                    )}
+                  </Stack>
+                </CardContent>
+                <CardActions sx={{ justifyContent: 'flex-end', px: 2 }}>
+                  <IconButton size="small" onClick={() => handleEdit(component)}>
+                    <EditIcon />
+                  </IconButton>
+                  <IconButton size="small" color="error" onClick={() => handleDelete(component)}>
+                    <DeleteIcon />
+                  </IconButton>
+                </CardActions>
+              </Card>
+            ))}
+          </Stack>
         ) : (
           <TableContainer>
             <Table>

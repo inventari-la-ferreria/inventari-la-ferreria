@@ -1,33 +1,52 @@
-﻿import { 
-  collection, 
-  query, 
-  getDocs, 
-  addDoc, 
-  updateDoc, 
-  doc, 
-  orderBy, 
+﻿import {
+  collection,
+  query,
+  getDocs,
+  addDoc,
+  updateDoc,
+  doc,
+  orderBy,
   getDoc,
   arrayUnion,
-  arrayRemove
+  arrayRemove,
+  where,
+  deleteDoc,
+  collectionGroup
 } from 'firebase/firestore';
 import { db } from '../app/firebase';
-import type { 
-  Incident, 
+import type {
+  Incident,
   IncidentAttachment,
   IncidentComment,
   IncidentChange
 } from '../shared/types';
 import { uploadToDrive } from './driveService';
+import { sendMail } from '../lib/sendMail';
 
 // Colección de incidencias en Firestore
-// Nota: las incidencias se almacenan como subcolecciones en `pcs/{pcId}/incidents`
+// Nota: las incidencias se almacenan como subcolecciones en `pcs/{pcId}/incidents` o `classrooms/{classroomId}/incidents`
 
-// Crear una Nova incidÃ¨ncia en la subcolección del PC
-export const createIncident = async (incident: Omit<Incident, 'id' | 'createdAt' | 'updatedAt'>) => {
+// Crear una Nova incidència en la subcolección del PC o Aula
+export const createIncident = async (
+  incident: Omit<Incident, 'id' | 'createdAt' | 'updatedAt'>,
+  imageFile?: File
+) => {
   try {
-    if (!incident.pcId) throw new Error('pcId is required to create incident in PC subcollection');
-    const incidentsRef = collection(db, `pcs/${incident.pcId}/incidents`);
-    
+    if (!incident.pcId && !incident.classroomId) {
+      throw new Error('pcId or classroomId is required to create incident');
+    }
+
+    let incidentsRef;
+    let parentId;
+
+    if (incident.pcId) {
+      incidentsRef = collection(db, `pcs/${incident.pcId}/incidents`);
+      parentId = incident.pcId;
+    } else {
+      incidentsRef = collection(db, `classrooms/${incident.classroomId}/incidents`);
+      parentId = incident.classroomId!;
+    }
+
     // Valores por defecto para nuevos campos
     const incidentWithDefaults = {
       ...incident,
@@ -40,8 +59,128 @@ export const createIncident = async (incident: Omit<Incident, 'id' | 'createdAt'
       createdAt: new Date(),
       updatedAt: new Date()
     };
-    
+
+    // Eliminar campos undefined para evitar error de Firestore
+    Object.keys(incidentWithDefaults).forEach(key => {
+      if (incidentWithDefaults[key as keyof typeof incidentWithDefaults] === undefined) {
+        delete incidentWithDefaults[key as keyof typeof incidentWithDefaults];
+      }
+    });
+
     const docRef = await addDoc(incidentsRef, incidentWithDefaults);
+
+    // Si hay imagen, subirla antes de enviar correos
+    let imageUrl = '';
+    if (imageFile) {
+      try {
+        console.log('📤 Pujant imatge de la incidència...');
+        const { fileUrl } = await addIncidentAttachment(docRef.id, imageFile, parentId, !!incident.classroomId);
+        imageUrl = fileUrl;
+        console.log('✅ Imatge pujada correctament');
+      } catch (imageError) {
+        console.error('❌ Error pujant imatge:', imageError);
+        // Continuamos aunque falle la imagen
+      }
+    }
+
+    // Enviar correo a todos los administradores
+    try {
+      // Obtener información del PC o Aula
+      let itemTag = incident.pcId || incident.classroomId || 'Desconegut';
+
+      if (incident.pcId) {
+        const pcRef = doc(db, 'pcs', incident.pcId);
+        const pcSnap = await getDoc(pcRef);
+        const pcData = pcSnap.exists() ? pcSnap.data() : null;
+        itemTag = pcData?.tag || incident.pcId;
+      } else if (incident.classroomId) {
+        const roomRef = doc(db, 'classrooms', incident.classroomId);
+        const roomSnap = await getDoc(roomRef);
+        const roomData = roomSnap.exists() ? roomSnap.data() : null;
+        itemTag = roomData?.name || incident.classroomId;
+      }
+
+      // Obtener todos los usuarios con rol admin
+      const usersRef = collection(db, 'users');
+      const adminsQuery = query(usersRef, where('role', '==', 'admin'));
+      const adminsSnapshot = await getDocs(adminsQuery);
+
+      const adminEmails = adminsSnapshot.docs
+        .map(d => d.data().email)
+        .filter(email => email); // Filtrar emails vacíos
+
+      // Enviar correo a cada admin
+      for (const adminEmail of adminEmails) {
+        await sendMail({
+          to: adminEmail,
+          subject: `🚨 Nova Incidència: ${incident.title}`,
+          html: `
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <style>
+                body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+                .container { max-width: 600px; margin: 0 auto; background-color: #ffffff; }
+                .header { background: linear-gradient(135deg, #d32f2f 0%, #c62828 100%); color: white; padding: 30px 20px; text-align: center; }
+                .content { padding: 30px 20px; }
+                .info-box { background-color: #f5f5f5; border-left: 4px solid #d32f2f; padding: 15px; margin: 20px 0; border-radius: 4px; }
+                .info-box p { margin: 5px 0; }
+                .image-box { text-align: center; margin: 20px 0; }
+                .image-box img { max-width: 100%; height: auto; border-radius: 8px; border: 2px solid #ddd; }
+                .button { display: inline-block; padding: 12px 24px; background: #d32f2f; color: white !important; text-decoration: none; border-radius: 4px; margin: 15px 0; }
+                .footer { background-color: #f5f5f5; padding: 20px; text-align: center; color: #666; font-size: 12px; }
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <div class="header">
+                  <h1>🚨 Nova Incidència Reportada</h1>
+                </div>
+                
+                <div class="content">
+                  <p>S'ha creat una nova incidència que requereix la teva atenció:</p>
+                  
+                  <div class="info-box">
+                    <p><strong>📋 Títol:</strong> ${incident.title}</p>
+                    <p><strong>💻 Equip/Aula:</strong> ${itemTag}</p>
+                    <p><strong>📝 Descripció:</strong> ${incident.description || 'Sense descripció'}</p>
+                    <p><strong>⚠️ Prioritat:</strong> ${incident.priority || 'Normal'}</p>
+                    <p><strong>📅 Data:</strong> ${new Date().toLocaleString('ca-ES')}</p>
+                  </div>
+
+                  ${imageUrl ? `
+                  <div class="image-box">
+                    <p><strong>📸 Captura adjunta:</strong></p>
+                    <img src="${imageUrl}" alt="Captura de la incidència" />
+                  </div>
+                  ` : ''}
+
+                  <p>Accedeix al sistema per revisar i gestionar la incidència:</p>
+                  
+                  <div style="text-align: center;">
+                    <a href="https://laferreria-inventari.web.app/${incident.pcId ? 'pcs' : 'classrooms'}/${incident.pcId || incident.classroomId}" class="button">
+                      Veure Incidència
+                    </a>
+                  </div>
+                </div>
+
+                <div class="footer">
+                  <p><strong>Sistema d'Inventari - INS La Ferreria</strong></p>
+                  <p>Aquest és un correu automàtic, si us plau no responguis.</p>
+                </div>
+              </div>
+            </body>
+            </html>
+          `
+        });
+      }
+
+      console.log(`✅ Correus enviats a ${adminEmails.length} administrador(s)`);
+    } catch (emailError) {
+      // No bloqueamos la creación de la incidencia si falla el correo
+      console.error('❌ Error enviant correus als administradors:', emailError);
+    }
 
     return {
       id: docRef.id,
@@ -55,19 +194,24 @@ export const createIncident = async (incident: Omit<Incident, 'id' | 'createdAt'
   }
 };
 
-// Obtenir incidències d'un PC específic
-export const getIncidents = async (pcId: string): Promise<Incident[]> => {
+// Obtenir incidències d'un PC o Aula específic
+export const getIncidents = async (id: string, isClassroom: boolean = false): Promise<Incident[]> => {
   try {
-    // Usar la subcolección de incidencias dentro del PC
-    const incidentsRef = collection(db, `pcs/${pcId}/incidents`);
+    // Usar la subcolección de incidencias correcta
+    const collectionPath = isClassroom ? `classrooms/${id}/incidents` : `pcs/${id}/incidents`;
+    const incidentsRef = collection(db, collectionPath);
     const q = query(incidentsRef, orderBy('createdAt', 'desc'));
 
     const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-      pcId // añadir el pcId ya que no está en el documento
-    } as Incident));
+    return querySnapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        ...data,
+        pcId: isClassroom ? undefined : id,
+        classroomId: isClassroom ? id : undefined
+      } as Incident;
+    });
   } catch (error) {
     console.error('Error en obtenir les incidències:', error);
     throw new Error('Error en obtenir les incidències');
@@ -118,13 +262,16 @@ export const resolveIncident = async (
 export const addIncidentAttachment = async (
   incidentId: string,
   file: File,
-  pcId: string
+  parentId: string,
+  isClassroom: boolean = false
 ): Promise<{ fileId: string; fileUrl: string }> => {
   try {
-    console.log('📤 addIncidentAttachment - Iniciant pujada:', { incidentId, pcId, fileName: file.name });
-    
+    console.log('📤 addIncidentAttachment - Iniciant pujada:', { incidentId, parentId, fileName: file.name });
+
     // 1. Pujar archivo a Google Drive usando como nombre el ID de la incidencia
-    const { fileId, fileUrl, webViewLink } = await uploadToDrive(file, pcId, incidentId);
+    // Si es classroom, pasamos un prefijo especial para la carpeta
+    const folderPrefix = isClassroom ? 'Classroom' : 'PC';
+    const { fileId, fileUrl, webViewLink } = await uploadToDrive(file, parentId, incidentId, undefined, folderPrefix);
     console.log('✅ Fitxer pujat a Drive:', { fileId, fileUrl, webViewLink });
 
     // 2. Crear objeto de attachment
@@ -141,7 +288,8 @@ export const addIncidentAttachment = async (
     };
 
     // 3. Actualitzar el documento de la incidencia para añadir imageUrl, driveFileId y el attachment al array
-    const incidentRef = doc(db, `pcs/${pcId}/incidents`, incidentId);
+    const collectionPath = isClassroom ? `classrooms/${parentId}/incidents` : `pcs/${parentId}/incidents`;
+    const incidentRef = doc(db, collectionPath, incidentId);
     await updateDoc(incidentRef, {
       imageUrl: fileUrl,
       driveFileId: fileId,
@@ -228,10 +376,10 @@ export const toggleMeToo = async (
     const incidentRef = doc(db, `pcs/${pcId}/incidents`, incidentId);
     const incidentDoc = await getDoc(incidentRef);
     const incident = incidentDoc.data() as Incident;
-    
+
     const meToo = incident.meToo || [];
     const hasMarked = meToo.includes(userId);
-    
+
     await updateDoc(incidentRef, {
       meToo: hasMarked ? arrayRemove(userId) : arrayUnion(userId),
       updatedAt: new Date()
@@ -271,5 +419,26 @@ export const getIncidentAttachments = async (pcId: string, incidentId: string): 
   } catch (error) {
     console.error('Error en obtenir els adjunts:', error);
     throw new Error('Error en obtenir els adjunts');
+  }
+};
+
+/**
+ * Elimina totes les incidències de tots els PCs (NOMÉS DEV / LOCALHOST)
+ * Usa collectionGroup per recuperar totes les subcol·leccions 'incidents'
+ */
+export const deleteAllPcIncidents = async (): Promise<number> => {
+  try {
+    const snap = await getDocs(collectionGroup(db, 'incidents'));
+    let deleted = 0;
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref);
+      deleted++;
+    }
+    // eslint-disable-next-line no-console
+    console.log(`🗑️ Incidències de PC eliminades: ${deleted}`);
+    return deleted;
+  } catch (err) {
+    console.error('Error eliminant totes les incidències de PC:', err);
+    throw err;
   }
 };

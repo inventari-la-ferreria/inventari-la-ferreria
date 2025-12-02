@@ -29,21 +29,35 @@ service cloud.firestore {
       return userRole() == 'intern'; 
     }
 
+    function isTechnicianRole() {
+      return userRole() == 'technician';
+    }
+
+    function isOperator() {
+      return userRole() == 'operator';
+    }
+
+    function isConsultant() {
+      return userRole() == 'consultant';
+    }
+
     function isTeacherOrAdmin() {
       return isAdmin() || isTeacher();
     }
 
     function canEditInventory() { 
-      return isAdmin() || isTeacher() || isIntern(); 
+      return isAdmin() || isOperator() || isTeacher() || isIntern() || isTechnicianRole(); 
     }
     
     function basicRole(r) { 
       return r in ['student','intern']; 
     }
 
-    // (Opcional) limitar a dominio
+    // (Opcional) limitar a dominios permitidos
     function emailAllowed(email) {
-      return email.matches('(?i)^[^@]+@inslaferreria\\.cat$');
+      return email.matches('(?i)^[^@]+@inslaferreria\\.cat$')
+          || email.matches('(?i)^[^@]+@inslaferreria\\.net$')
+          || email.matches('(?i)^[^@]+@ieslaferreria\\.net$');
     }
 
     // Permite al usuario invitado autovincular (linked_uid) sin cambiar email/rol
@@ -62,14 +76,14 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin() || isTeacher());
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Permitir que el propio usuario actualice solo campos de perfil (displayName, photoURL, updatedAt)
+      // Permitir que el propio usuario actualice solo campos de perfil (displayName, photoURL, updatedAt, lastSeenWhatsNewVersion)
       // siempre que NO cambie su rol. Admin y teacher mantienen permisos ampliados.
       allow update: if isSignedIn() && (
         (
           request.auth.uid == userId &&
           request.resource.data.role == resource.data.role &&
-          // Permitir cambios de perfil comunes y lastLoginAt
-          ['displayName', 'photoURL', 'updatedAt', 'lastLoginAt'].hasAll(request.resource.data.diff(resource.data).affectedKeys())
+          // Verificar que solo se cambien campos permitidos (no campos restringidos)
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'email', 'uid'])
         )
         || isAdmin()
         || (isTeacher() && resource.data.role in ['student','intern'] && request.resource.data.role in ['student','intern'])
@@ -135,13 +149,8 @@ service cloud.firestore {
     // allowed_users
     match /allowed_users/{docId} {
       allow read: if isSignedIn();
-      allow create: if
-        (isAdmin() && emailAllowed(request.resource.data.email))
-        || (isTeacher() && basicRole(request.resource.data.role) && emailAllowed(request.resource.data.email));
-      allow update: if
-        isAdmin()
-        || (isTeacher() && basicRole(request.resource.data.role))
-        || isSelfActivation();
+      allow create: if isAdmin() && emailAllowed(request.resource.data.email);
+      allow update: if isAdmin() || isSelfActivation();
       allow delete: if isAdmin();
     }
 
@@ -210,9 +219,9 @@ service cloud.firestore {
     // REGLAS PARA SISTEMA MULTI-DISPOSITIVO (ASSETS)
     // ========================================================================
     
-    // Función para verificar si el usuario es técnico (admin o teacher)
+    // Función para verificar si el usuario es técnico (admin, teacher o technician)
     function isTechnician() {
-      return isAdmin() || isTeacher();
+      return isAdmin() || isTeacher() || isTechnicianRole();
     }
     
     // Función para validar enums de Asset
@@ -304,6 +313,48 @@ service cloud.firestore {
     // Permitir consultas collectionGroup para asset_incidents
     match /{path=**}/asset_incidents/{incidentId} {
       allow read: if isSignedIn();
+    }
+
+    // ========================================================================
+    // REGLAS PARA SISTEMA DE GESTIÓN DE AULAS (CLASSROOMS)
+    // ========================================================================
+    
+    // classrooms: Colección de aulas del centro
+    match /classrooms/{classroomId} {
+      // Lectura: cualquier usuario autenticado
+      allow read: if isSignedIn();
+      
+      // Creación: solo admin
+      allow create: if isAdmin() && 
+        request.resource.data.keys().hasAll(['name', 'building', 'floor', 'capacity', 'type', 'hasProjector', 'hasSmartBoard', 'assignedPCs', 'assignedAssets', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy']) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.updatedBy == request.auth.uid &&
+        request.resource.data.capacity > 0 &&
+        request.resource.data.type in ['STANDARD', 'COMPUTER_LAB', 'SCIENCE_LAB', 'WORKSHOP', 'AUDITORIUM', 'LIBRARY', 'MULTIMEDIA'];
+      
+      // Actualización: solo admin
+      allow update: if isAdmin() && 
+        request.resource.data.updatedBy == request.auth.uid;
+      
+      // Eliminación: solo admin
+      allow delete: if isAdmin();
+
+      // Subcolección de incidencias dentro de cada Aula
+      match /incidents/{incidentId} {
+        allow read: if isSignedIn();
+        // Cualquier usuario autenticado puede crear incidencias
+        allow create: if isSignedIn() && 
+          request.resource.data.keys().hasAll(['description', 'createdBy', 'createdAt']) &&
+          request.resource.data.createdBy == request.auth.uid;
+        // Solo el creador, profesores y admin pueden actualizar
+        allow update: if isSignedIn() && (
+          isTeacherOrAdmin() || 
+          (resource.data.createdBy == request.auth.uid && 
+           ['status', 'description'].hasAll(request.resource.data.diff(resource.data).affectedKeys()))
+        );
+        // Admin puede eliminar incidencias (incluso en lote)
+        allow delete: if isAdmin();
+      }
     }
 
     // Bloqueo por defecto

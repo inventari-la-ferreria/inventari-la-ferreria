@@ -14,6 +14,7 @@ import { ref, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../../app/firebase';
 import { generateQrDataUrl } from '../../../services/qrs';
 import { generateQrPayload } from '../../../qr/parser';
+import QRCode from 'qrcode';
 
 
 interface QrViewerDialogProps {
@@ -70,71 +71,78 @@ export const QrViewerDialog = ({ open, onClose, pcId, pcTag, qrPath, pcName, pcT
     };
   }, [open, qrPath]);
 
-  // Descarga una imagen combinando el QR y el nombre/tipo debajo
+  // Descarga etiqueta con formato físico (QR a la izquierda, texto a la derecha)
   const handleDownload = async () => {
-    if (!qrUrl) return;
     try {
-      // Cargar la imagen del QR
+      // Generar QR code
+      const qrContent = generateQrPayload('pc', pcId);
+      const qrDataUrl = await QRCode.toDataURL(qrContent, {
+        width: 300,
+        margin: 1,
+        color: { dark: '#000000', light: '#FFFFFF' }
+      });
+
+      // Crear canvas con formato de etiqueta física: 7cm x 3.5cm
+      const dpi = 118; // pixels por cm para buena calidad de impresión
+      const widthPx = 7 * dpi;
+      const heightPx = 3.5 * dpi;
+      const canvas = document.createElement('canvas');
+      canvas.width = widthPx;
+      canvas.height = heightPx;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('No s\'ha pogut crear el contexto de canvas');
+
+      // Fondo blanco
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, widthPx, heightPx);
+
+      // Borde gris claro
+      ctx.strokeStyle = '#d0d0d0';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, widthPx, heightPx);
+
+      // Cargar imagen QR
       const qrImg = new window.Image();
-      qrImg.crossOrigin = 'anonymous';
-      qrImg.src = qrUrl;
+      qrImg.src = qrDataUrl;
       await new Promise((resolve, reject) => {
         qrImg.onload = resolve;
         qrImg.onerror = reject;
       });
 
-      // Configuración del canvas
-      const qrWidth = 600; // px
-      const qrHeight = 600; // px
-      const padding = 32; // px
-      const textFont = 'bold 36px Arial';
-      const typeFont = '24px Arial';
-      const textColor = '#222';
-      const typeColor = '#666';
-      const showName = !!pcName;
-      const showType = !!pcType;
-      // Medir altura de textos
-      let textLines = 0;
-      if (showName) textLines++;
-      if (showType) textLines++;
-      const textLineHeight = 44; // px
-      const totalTextHeight = textLines * textLineHeight;
-      const canvasHeight = qrHeight + padding + totalTextHeight + padding/2;
-      const canvas = document.createElement('canvas');
-      canvas.width = qrWidth;
-      canvas.height = canvasHeight;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('No s\'ha pogut crear el contexto de canvas');
+      // Dibujar QR a la izquierda (2.5cm x 2.5cm)
+      const qrSize = 2.5 * dpi;
+      const qrMargin = 0.4 * dpi;
+      const qrY = (heightPx - qrSize) / 2;
+      ctx.drawImage(qrImg, qrMargin, qrY, qrSize, qrSize);
 
-      // Fondo blanco
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      // Dibuja el QR centrado
-      ctx.drawImage(qrImg, 0, 0, qrWidth, qrHeight);
+      // Texto a la derecha
+      const textX = qrMargin + qrSize + 0.3 * dpi;
+      const textY = heightPx / 2;
 
-      // Dibuja el texto centrado debajo
-      let y = qrHeight + padding;
-      if (showName) {
-        ctx.font = textFont;
-        ctx.fillStyle = textColor;
-        ctx.textAlign = 'center';
-        ctx.fillText(pcName || '', qrWidth/2, y + textLineHeight*0.8);
-        y += textLineHeight;
-      }
-      if (showType) {
-        ctx.font = typeFont;
-        ctx.fillStyle = typeColor;
-        ctx.textAlign = 'center';
-        ctx.fillText(pcType || '', qrWidth/2, y + textLineHeight*0.7);
-      }
+      // Línea 1: "ID_Actiu: " (normal) + pcTag (bold)
+      ctx.textBaseline = 'middle';
+      ctx.font = `${Math.floor(dpi * 0.32)}px Arial`;
+      ctx.fillStyle = '#2c2c2c';
+      const labelText = 'ID_Actiu: ';
+      const labelWidth = ctx.measureText(labelText).width;
+      ctx.fillText(labelText, textX, textY - dpi * 0.28);
 
-      // Descarregar la imagen
+      ctx.font = `bold ${Math.floor(dpi * 0.35)}px Arial`;
+      ctx.fillStyle = '#000000';
+      ctx.fillText(pcTag || pcId, textX + labelWidth, textY - dpi * 0.28);
+
+      // Línea 2: Centro (bold) - ajustado para caber
+      ctx.font = `bold ${Math.floor(dpi * 0.28)}px Arial`;
+      ctx.fillStyle = '#000000';
+      ctx.fillText('INSTITUT LA FERRERIA', textX, textY + dpi * 0.28);
+
+      // Descargar imagen
       canvas.toBlob((blob) => {
         if (!blob) return;
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `qr-${pcTag || pcId}.png`;
+        a.download = `etiqueta-${pcTag || pcId}.png`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);

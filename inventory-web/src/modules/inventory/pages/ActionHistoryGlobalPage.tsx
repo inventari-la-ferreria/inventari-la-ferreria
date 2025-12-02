@@ -19,11 +19,17 @@ import {
   Pagination,
   Stack,
   CircularProgress,
+  useMediaQuery,
+  Card,
+  CardContent,
+  Divider,
+  InputAdornment,
 } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers';
 import { collection, query, where, orderBy, limit, startAfter, getDocs, QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from '../../../app/firebase';
 import { useAuth } from '../../auth/useAuth';
+import SearchIcon from '@mui/icons-material/Search';
 
 interface ActionLog {
   id: string;
@@ -41,6 +47,7 @@ const PAGE_SIZE = 50;
 
 export const ActionHistoryGlobalPage = () => {
   const { user } = useAuth();
+  const isMobile = useMediaQuery('(max-width:480px)');
   const [logs, setLogs] = useState<ActionLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot | null>(null);
@@ -53,6 +60,7 @@ export const ActionHistoryGlobalPage = () => {
   const [filterPcTag, setFilterPcTag] = useState('');
   const [filterStartDate, setFilterStartDate] = useState<Date | null>(null);
   const [filterEndDate, setFilterEndDate] = useState<Date | null>(null);
+  const [filterSearch, setFilterSearch] = useState('');
 
   const fetchLogs = async (reset = false) => {
     // Evitar dejar loading activado si todavía no hay usuari cargado
@@ -134,7 +142,24 @@ export const ActionHistoryGlobalPage = () => {
     setFilterPcTag('');
     setFilterStartDate(null);
     setFilterEndDate(null);
+    setFilterSearch('');
   };
+
+  const filteredLogs = filterSearch
+    ? logs.filter((log) => {
+        const haystack = [
+          log.action,
+          log.details,
+          log.pcTag,
+          log.userName,
+          log.userEmail,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(filterSearch.toLowerCase());
+      })
+    : logs;
 
   const getActionColor = (action: string) => {
     switch (action) {
@@ -157,14 +182,14 @@ export const ActionHistoryGlobalPage = () => {
   };
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Typography variant="h4" gutterBottom>
+    <Box sx={{ p: { xs: 2, md: 3 } }}>
+      <Typography variant={isMobile ? "h5" : "h4"} gutterBottom>
         Historial Global d\'Accions
       </Typography>
 
-      <Paper sx={{ p: 2, mb: 2 }}>
-        <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
-          <FormControl size="small" sx={{ minWidth: 120 }}>
+      <Paper sx={{ p: { xs: 1.5, md: 2 }, mb: 2 }}>
+        <Stack direction={isMobile ? "column" : "row"} spacing={2} sx={{ mb: 2, flexWrap: isMobile ? 'nowrap' : 'wrap' }}>
+          <FormControl size="small" sx={{ minWidth: isMobile ? undefined : 120 }} fullWidth={isMobile}>
             <InputLabel>Acción</InputLabel>
             <Select
               value={filterAction}
@@ -194,7 +219,8 @@ export const ActionHistoryGlobalPage = () => {
             label="Usuari"
             value={filterUser}
             onChange={(e) => setFilterUser(e.target.value)}
-            sx={{ minWidth: 120 }}
+            sx={{ minWidth: isMobile ? undefined : 120 }}
+            fullWidth={isMobile}
           />
 
           <TextField
@@ -202,55 +228,138 @@ export const ActionHistoryGlobalPage = () => {
             label="Etiqueta PC"
             value={filterPcTag}
             onChange={(e) => setFilterPcTag(e.target.value)}
-            sx={{ minWidth: 120 }}
+            sx={{ minWidth: isMobile ? undefined : 120 }}
+            fullWidth={isMobile}
           />
 
           <DatePicker
             label="Des de"
             value={filterStartDate}
             onChange={setFilterStartDate}
-            slotProps={{ textField: { size: 'small', sx: { minWidth: 140 } } }}
+            slotProps={{ textField: { size: 'small', sx: { minWidth: isMobile ? undefined : 140 }, fullWidth: isMobile } }}
           />
 
           <DatePicker
             label="Fins a"
             value={filterEndDate}
             onChange={setFilterEndDate}
-            slotProps={{ textField: { size: 'small', sx: { minWidth: 140 } } }}
+            slotProps={{ textField: { size: 'small', sx: { minWidth: isMobile ? undefined : 140 }, fullWidth: isMobile } }}
           />
 
-          <Button variant="outlined" onClick={clearFilters}>
+          <TextField
+            size="small"
+            label="Buscar"
+            value={filterSearch}
+            onChange={(e) => setFilterSearch(e.target.value)}
+            sx={{ minWidth: isMobile ? undefined : 160 }}
+            fullWidth={isMobile}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            }}
+            placeholder="Acción, usuario, detalle..."
+          />
+
+          <Button variant="outlined" onClick={clearFilters} size={isMobile ? "small" : "medium"} fullWidth={isMobile}>
             Netejar Filtres
           </Button>
         </Stack>
       </Paper>
 
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>Data</TableCell>
-              <TableCell>Acció</TableCell>
-              <TableCell>Usuari</TableCell>
-              <TableCell>Etiqueta PC</TableCell>
-              <TableCell>Detalls</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {logs.map((log) => (
-              <TableRow key={log.id}>
-                <TableCell>{log.timestamp.toLocaleString('es-ES')}</TableCell>
-                <TableCell>
-                  <Chip label={log.action} color={getActionColor(log.action)} size="small" />
-                </TableCell>
-                <TableCell>{log.userName || log.userEmail || '-'}</TableCell>
-                <TableCell>{log.pcTag || '-'}</TableCell>
-                <TableCell>{log.details}</TableCell>
+      {isMobile ? (
+        <Stack spacing={2}>
+          {filteredLogs.map((log) => (
+            <Card key={log.id}>
+              <CardContent>
+                <Stack spacing={1}>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary">
+                      📅 Data
+                    </Typography>
+                    <Typography variant="body2">
+                      {log.timestamp.toLocaleString('es-ES', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </Typography>
+                  </Box>
+                  
+                  <Divider />
+                  
+                  <Box>
+                    <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+                      ⚡ Acció
+                    </Typography>
+                    <Chip label={log.action} color={getActionColor(log.action)} size="small" />
+                  </Box>
+                  
+                  <Box>
+                    <Typography variant="caption" color="text.secondary">
+                      👤 Usuari
+                    </Typography>
+                    <Typography variant="body2">
+                      {log.userName || log.userEmail || '-'}
+                    </Typography>
+                  </Box>
+                  
+                  {log.pcTag && (
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">
+                        💻 Etiqueta PC
+                      </Typography>
+                      <Typography variant="body2">
+                        {log.pcTag}
+                      </Typography>
+                    </Box>
+                  )}
+                  
+                  <Box>
+                    <Typography variant="caption" color="text.secondary">
+                      📝 Detalls
+                    </Typography>
+                    <Typography variant="body2">
+                      {log.details}
+                    </Typography>
+                  </Box>
+                </Stack>
+              </CardContent>
+            </Card>
+          ))}
+        </Stack>
+      ) : (
+        <TableContainer component={Paper}>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>Data</TableCell>
+                <TableCell>Acció</TableCell>
+                <TableCell>Usuari</TableCell>
+                <TableCell>Etiqueta PC</TableCell>
+                <TableCell>Detalls</TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+            </TableHead>
+            <TableBody>
+              {filteredLogs.map((log) => (
+                <TableRow key={log.id}>
+                  <TableCell>{log.timestamp.toLocaleString('es-ES')}</TableCell>
+                  <TableCell>
+                    <Chip label={log.action} color={getActionColor(log.action)} size="small" />
+                  </TableCell>
+                  <TableCell>{log.userName || log.userEmail || '-'}</TableCell>
+                  <TableCell>{log.pcTag || '-'}</TableCell>
+                  <TableCell>{log.details}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
 
       {loading && (
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>

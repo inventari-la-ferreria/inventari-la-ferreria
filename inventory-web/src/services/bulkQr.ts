@@ -2,56 +2,65 @@ import JSZip from 'jszip';
 import QRCode from 'qrcode';
 import { generateQrPayload } from '../qr/parser';
 
-/**
- * Genera un QR con el nombre del PC incluido en la imagen
- */
-async function generateQrWithName(pcId: string, pcName: string): Promise<Blob> {
-  // Generar QR base
+// Genera etiqueta con QR a la izquierda y texto a la derecha (modelo nuevo)
+async function generateLabelWithQr(pcId: string, pcTag: string): Promise<Blob> {
   const qrContent = generateQrPayload('pc', pcId);
   const qrDataUrl = await QRCode.toDataURL(qrContent, {
+    width: 300,
+    margin: 1,
     errorCorrectionLevel: 'H',
-    margin: 2,
-    width: 512,
-    color: {
-      dark: '#000000',
-      light: '#ffffff'
-    }
+    color: { dark: '#000000', light: '#FFFFFF' }
   });
 
-  // Crear canvas para añadir texto
+  const dpi = 118; // px per cm aprox (buena calidad impresión)
+  const widthPx = 7 * dpi;   // 7 cm
+  const heightPx = 3.5 * dpi; // 3.5 cm
   const canvas = document.createElement('canvas');
+  canvas.width = widthPx;
+  canvas.height = heightPx;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No se pudo crear canvas');
 
-  // Cargar imagen QR
+  // Fondo y borde
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, widthPx, heightPx);
+  ctx.strokeStyle = '#d0d0d0';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 0, widthPx, heightPx);
+
+  // Cargar QR
   const qrImg = new Image();
+  qrImg.src = qrDataUrl;
   await new Promise((resolve, reject) => {
     qrImg.onload = resolve;
     qrImg.onerror = reject;
-    qrImg.src = qrDataUrl;
   });
 
-  // Configurar canvas (QR + espacio para texto)
-  const qrSize = 512;
-  const textHeight = 60;
-  canvas.width = qrSize;
-  canvas.height = qrSize + textHeight;
+  // Dibujar QR a la izquierda
+  const qrSize = 2.5 * dpi; // 2.5 cm
+  const qrMargin = 0.4 * dpi;
+  const qrY = (heightPx - qrSize) / 2;
+  ctx.drawImage(qrImg, qrMargin, qrY, qrSize, qrSize);
 
-  // Fondo blanco
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // Texto a la derecha
+  const textX = qrMargin + qrSize + 0.3 * dpi;
+  const textY = heightPx / 2;
 
-  // Dibujar QR
-  ctx.drawImage(qrImg, 0, 0, qrSize, qrSize);
-
-  // Dibujar texto
-  ctx.font = 'bold 32px Arial';
-  ctx.fillStyle = '#000000';
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(pcName, canvas.width / 2, qrSize + (textHeight / 2));
+  ctx.font = `${Math.floor(dpi * 0.32)}px Arial`;
+  ctx.fillStyle = '#2c2c2c';
+  const labelText = 'ID_Actiu: ';
+  const labelWidth = ctx.measureText(labelText).width;
+  ctx.fillText(labelText, textX, textY - dpi * 0.28);
 
-  // Convertir a Blob
+  ctx.font = `bold ${Math.floor(dpi * 0.35)}px Arial`;
+  ctx.fillStyle = '#000000';
+  ctx.fillText(pcTag || pcId, textX + labelWidth, textY - dpi * 0.28);
+
+  ctx.font = `bold ${Math.floor(dpi * 0.28)}px Arial`;
+  ctx.fillStyle = '#000000';
+  ctx.fillText('INSTITUT LA FERRERIA', textX, textY + dpi * 0.28);
+
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
@@ -70,11 +79,11 @@ export async function downloadAllQrs(pcs: Array<{ id: string; tag: string }>) {
   
   if (!folder) throw new Error('No se pudo crear la carpeta ZIP');
 
-  // Generar todos los QRs con sus nombres
+  // Generar todas las etiquetas con el modelo nuevo
   for (const pc of pcs) {
     try {
-      const qrBlob = await generateQrWithName(pc.id, pc.tag);
-      folder.file(`${pc.tag}.png`, qrBlob);
+      const labelBlob = await generateLabelWithQr(pc.id, pc.tag);
+      folder.file(`etiqueta-${pc.tag}.png`, labelBlob);
     } catch (error) {
       console.error(`Error generando QR para ${pc.tag}:`, error);
     }
@@ -85,7 +94,7 @@ export async function downloadAllQrs(pcs: Array<{ id: string; tag: string }>) {
   const url = URL.createObjectURL(zipBlob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `qr-codes-${new Date().toISOString().split('T')[0]}.zip`;
+  a.download = `etiquetes-qr-${new Date().toISOString().split('T')[0]}.zip`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

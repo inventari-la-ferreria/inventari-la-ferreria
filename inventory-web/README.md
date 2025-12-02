@@ -1,4 +1,44 @@
-﻿# React + TypeScript + Vite
+﻿# Inventari INS La Ferreria
+
+Sistema d'inventari web per a la gestió d'equips informàtics i dispositius del centre educatiu INS La Ferreria.
+
+## 🚀 Característiques Principals
+
+- **Gestió de PCs i Dispositius**: Control complet d'ordinadors, monitors, impressores, routers i altres equips
+- **Sistema d'Incidències**: Seguiment de problemes i manteniment
+- **Analítica i Informes**: Estadístiques i reports avançats
+- **Control d'Accessoris**: Gestió de cables, carregadors, adaptadors i altres components
+- **Sistema de Rols**: Permisos diferenciats per admin, operator i consultant
+- **Escanejat de Codis QR**: Accés ràpid a la informació dels equips
+- **🆕 Page Builder (Dissenyador de Seccions)**: Crea pàgines personalitzades sense programar
+
+## 📖 Sistema de Page Builder
+
+El **Page Builder** permet als administradors crear pàgines personalitzades dins de l'aplicació sense escriure codi. Les pàgines es dissenyen visualment amb blocs reutilitzables i apareixen automàticament al menú segons els permisos configurats.
+
+### Accés Ràpid
+- **Ubicació**: Menú lateral → Administració → Dissenyador de Seccions
+- **Requisits**: Rol d'administrador
+- **Documentació completa**: [PAGE_BUILDER_README.md](./PAGE_BUILDER_README.md)
+
+### Tipus de Blocs Disponibles
+- **Taules de Dades** (`DATA_TABLE`): Mostra dades de qualsevol entitat
+- **Targetes KPI** (`KPI_CARD`): Comptadors i estadístiques
+- **Text Enriquit** (`TEXT`): Text amb format Markdown bàsic
+- **Botons d'Acció** (`ACTIONS`): Navegació i accions personalitzades
+- **Filtres** (`FILTERS`): Controls de filtrat per a taules
+
+### Exemple Ràpid
+Pots crear una pàgina d'exemple executant:
+```bash
+node scripts/create_example_page.js
+```
+
+Això crearà una pàgina "Panell d'Informàtica" accessible a `/custom/panell-informatica`.
+
+---
+
+## Stack Tecnològic
 
 Aquesta plantilla proporciona una configuració mínima per fer funcionar React a Vite amb HMR i algunes regles ESLint.
 

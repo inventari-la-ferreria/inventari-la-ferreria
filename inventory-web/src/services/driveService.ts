@@ -34,11 +34,11 @@ export async function initializeDriveService() {
   }
 
   console.log('🔧 Inicializando Drive service manualmente...');
-  
+
   if (window.__gapiLoaded && window.gapi && !gapiInited) {
     await initializeGapiClient();
   }
-  
+
   if (window.__gisLoaded && window.google && !gisInited) {
     handleGisLoad();
   }
@@ -91,7 +91,7 @@ if (window.__gapiLoaded) {
 function handleGisLoad() {
   try {
     console.log('Inicialitzant client OAuth...');
-    
+
     // Intentar obtener el email del usuario de Firebase Auth si está disponible
     let loginHint: string | undefined;
     try {
@@ -103,11 +103,11 @@ function handleGisLoad() {
     } catch {
       // No hay usuario de Firebase, continuar sin hint
     }
-    
+
     tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID,
       scope: SCOPES,
-      callback: () => {}, // Ser� reemplazado antes de solicitar el token
+      callback: () => { }, // Ser� reemplazado antes de solicitar el token
       ...(loginHint ? { hint: loginHint } : { hint: '@inslaferreria.cat' }),
       hosted_domain: 'inslaferreria.cat',
       error_callback: (err: Error) => {
@@ -134,7 +134,7 @@ async function maybeEnableButtons() {
   if (gapiInited && gisInited) {
     // Inicialitzaci� completada
     console.log('API de Google Drive inicialitzada');
-    
+
     // NO solicitar token automáticamente aquí para evitar conflictos con Firebase Auth
     // El token se solicitará cuando sea necesario (en uploadToDrive o authenticate)
     console.log('Token de Drive se sol·licitarà quan sigui necessari');
@@ -245,13 +245,14 @@ export const uploadToDrive = async (
   file: File,
   pcId: string,
   fileName?: string,
-  parentFolderId: string = ROOT_FOLDER_ID
+  parentFolderId: string = ROOT_FOLDER_ID,
+  folderPrefix: string = 'PC'
 ): Promise<UploadFileResponse> => {
   try {
     await authenticate();
-    
+
     // 1. Crear o obtener la carpeta del PC usando REST (no depender de gapi.client.drive)
-    const pcFolderName = `PC_${pcId}_Incidencias`;
+    const pcFolderName = `${folderPrefix}_${pcId}_Incidencias`;
     let pcFolderId: string | undefined;
 
     try {

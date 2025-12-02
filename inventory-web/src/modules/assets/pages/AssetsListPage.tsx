@@ -3,8 +3,10 @@ import {
   Box,
   Button,
   Card,
+  CardActions,
   CardContent,
   Chip,
+  Divider,
   IconButton,
   InputAdornment,
   Paper,
@@ -19,6 +21,7 @@ import {
   Stack,
   Tooltip,
   CircularProgress,
+  useMediaQuery,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -77,6 +80,7 @@ const STATUS_COLORS: Record<AssetStatus, 'success' | 'error' | 'warning' | 'defa
 export default function AssetsListPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isMobile = useMediaQuery('(max-width:480px)');
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -87,7 +91,7 @@ export default function AssetsListPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState<Asset | undefined>(undefined);
 
-  const canEdit = user?.role === 'admin' || user?.role === 'teacher' || user?.role === 'intern';
+  const canEdit = user?.role === 'admin' || user?.role === 'operator';
 
   // Carrega els actius
   const loadAssets = async () => {
@@ -179,27 +183,31 @@ export default function AssetsListPage() {
   };
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: { xs: 2, md: 3 } }}>
       {/* Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4" component="h1">
+      <Box sx={{ mb: 3 }}>
+        <Typography variant={isMobile ? "h5" : "h4"} component="h1" mb={isMobile ? 2 : 0}>
           Dispositius
         </Typography>
-        <Stack direction="row" spacing={2}>
+        <Stack direction={isMobile ? "column" : "row"} spacing={isMobile ? 1 : 2} sx={{ mt: isMobile ? 0 : 0 }}>
           <Button
             variant="outlined"
-            startIcon={<RefreshIcon />}
+            startIcon={!isMobile && <RefreshIcon />}
             onClick={loadAssets}
+            size={isMobile ? "small" : "medium"}
+            fullWidth={isMobile}
           >
-            Actualitzar
+            {isMobile ? '🔄 Actualitzar' : 'Actualitzar'}
           </Button>
           {canEdit && (
             <Button
               variant="contained"
-              startIcon={<AddIcon />}
+              startIcon={!isMobile && <AddIcon />}
               onClick={handleCreateAsset}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
             >
-              Nou Dispositiu
+              {isMobile ? '+ Nou Dispositiu' : 'Nou Dispositiu'}
             </Button>
           )}
         </Stack>
@@ -208,23 +216,24 @@ export default function AssetsListPage() {
       {/* Filtres */}
       <Card sx={{ mb: 3 }}>
         <CardContent>
-          <Typography variant="h6" gutterBottom>
-            <FilterIcon sx={{ verticalAlign: 'middle', mr: 1 }} />
+          <Typography variant={isMobile ? "subtitle1" : "h6"} gutterBottom>
+            <FilterIcon sx={{ verticalAlign: 'middle', mr: 1, fontSize: isMobile ? '1.2rem' : undefined }} />
             Filtres
           </Typography>
 
           {/* Cerca */}
           <TextField
             fullWidth
-            placeholder="Cerca per SACE ID, marca, model, número de sèrie, aula..."
+            placeholder={isMobile ? "Cerca per SACE ID, marca, model..." : "Cerca per SACE ID, marca, model, número de sèrie, aula..."}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
             sx={{ mb: 2 }}
+            size={isMobile ? "small" : "medium"}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon />
+                  <SearchIcon fontSize={isMobile ? "small" : "medium"} />
                 </InputAdornment>
               ),
             }}
@@ -232,7 +241,7 @@ export default function AssetsListPage() {
 
           {/* Tipus de dispositiu */}
           <Box sx={{ mb: 2 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+            <Typography variant="subtitle2" sx={{ mb: 1, fontSize: isMobile ? '0.875rem' : undefined }}>
               Tipus de dispositiu:
             </Typography>
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
@@ -243,6 +252,7 @@ export default function AssetsListPage() {
                   onClick={() => handleDeviceTypeToggle(type)}
                   color={selectedDeviceTypes.includes(type) ? 'primary' : 'default'}
                   variant={selectedDeviceTypes.includes(type) ? 'filled' : 'outlined'}
+                  size={isMobile ? "small" : "medium"}
                 />
               ))}
             </Stack>
@@ -250,7 +260,7 @@ export default function AssetsListPage() {
 
           {/* Estat */}
           <Box sx={{ mb: 2 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+            <Typography variant="subtitle2" sx={{ mb: 1, fontSize: isMobile ? '0.875rem' : undefined }}>
               Estat:
             </Typography>
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
@@ -261,6 +271,7 @@ export default function AssetsListPage() {
                   onClick={() => handleStatusToggle(status)}
                   color={selectedStatuses.includes(status) ? STATUS_COLORS[status] : 'default'}
                   variant={selectedStatuses.includes(status) ? 'filled' : 'outlined'}
+                  size={isMobile ? "small" : "medium"}
                 />
               ))}
             </Stack>
@@ -273,32 +284,37 @@ export default function AssetsListPage() {
             value={roomFilter}
             onChange={(e) => setRoomFilter(e.target.value)}
             size="small"
-            sx={{ mr: 2, minWidth: 200 }}
+            fullWidth={isMobile}
+            sx={{ mr: isMobile ? 0 : 2, mb: isMobile ? 2 : 0, minWidth: isMobile ? undefined : 200 }}
           />
 
           {/* Botons */}
-          <Box sx={{ mt: 2, display: 'flex', gap: 2 }}>
+          <Stack direction={isMobile ? "column" : "row"} spacing={isMobile ? 1 : 2} sx={{ mt: 2 }}>
             <Button
               variant="contained"
-              startIcon={<SearchIcon />}
+              startIcon={!isMobile && <SearchIcon />}
               onClick={handleSearch}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
             >
-              Cercar
+              {isMobile ? '🔍 Cercar' : 'Cercar'}
             </Button>
             <Button
               variant="text"
               onClick={handleClearFilters}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
             >
               Netejar filtres
             </Button>
-          </Box>
+          </Stack>
         </CardContent>
       </Card>
 
       {/* Taula d'actius */}
       <Card>
         <CardContent>
-          <Typography variant="h6" gutterBottom>
+          <Typography variant={isMobile ? "subtitle1" : "h6"} gutterBottom>
             Resultats ({assets.length})
           </Typography>
 
@@ -312,7 +328,72 @@ export default function AssetsListPage() {
                 No s'han trobat dispositius amb aquests filtres
               </Typography>
             </Box>
+          ) : isMobile ? (
+            /* Vista móvil - Cards */
+            <Stack spacing={2}>
+              {assets.map((asset) => (
+                <Card key={asset.id} sx={{ cursor: 'pointer' }} onClick={() => handleViewAsset(asset.id)}>
+                  <CardContent>
+                    <Stack spacing={1}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Typography variant="h6" component="div">
+                          {asset.saceId}
+                        </Typography>
+                        <Stack direction="row" spacing={1}>
+                          <Chip
+                            label={DEVICE_TYPE_LABELS[asset.deviceType]}
+                            size="small"
+                            variant="outlined"
+                          />
+                          {asset.openIncidentsCount > 0 && (
+                            <Chip
+                              label={asset.openIncidentsCount}
+                              color="error"
+                              size="small"
+                            />
+                          )}
+                        </Stack>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {asset.brand || '-'} {asset.model || ''}
+                      </Typography>
+                      {asset.serialNumber && (
+                        <Typography variant="caption" color="text.secondary">
+                          S/N: {asset.serialNumber}
+                        </Typography>
+                      )}
+                      <Stack direction="row" spacing={2} alignItems="center">
+                        <Chip
+                          label={STATUS_LABELS[asset.status]}
+                          color={STATUS_COLORS[asset.status]}
+                          size="small"
+                        />
+                        <Typography variant="body2" color="text.secondary">
+                          📍 {asset.room || '-'}
+                        </Typography>
+                      </Stack>
+                    </Stack>
+                  </CardContent>
+                  <Divider />
+                  <CardActions sx={{ justifyContent: 'flex-end', px: 2 }}>
+                    {canEdit && (
+                      <IconButton
+                        size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEditAsset(asset);
+                        }}
+                        title="Editar"
+                      >
+                        <EditIcon />
+                      </IconButton>
+                    )}
+                  </CardActions>
+                </Card>
+              ))}
+            </Stack>
           ) : (
+            /* Vista desktop - Tabla */
             <TableContainer component={Paper} variant="outlined">
               <Table>
                 <TableHead>

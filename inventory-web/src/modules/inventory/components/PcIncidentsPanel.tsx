@@ -29,7 +29,7 @@ import {
   AttachFile as AttachFileIcon,
 } from '@mui/icons-material';
 import type { Incident, IncidentStatus, IncidentPriority } from '../../../shared/types';
-import { createIncident, getIncidents, resolveIncident, updateIncident, addIncidentComment, toggleMeToo, addIncidentAttachment } from '../../../services/incidents';
+import { createIncident, getIncidents, resolveIncident, updateIncident, addIncidentComment, toggleMeToo } from '../../../services/incidents';
 import { getCurrentUserProfile } from '../../../services/users';
 import { useAuth } from '../../auth/useAuth';
 import { format } from 'date-fns';
@@ -87,7 +87,7 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
   const [imageLoading, setImageLoading] = useState<Record<string, boolean>>({});
   const [imageError, setImageError] = useState<Record<string, boolean>>({});
 
-  const isTechnician = user?.role === 'admin' || user?.role === 'teacher';
+  const isTechnician = user?.role === 'admin' || user?.role === 'operator';
   useGoogleDrive(createDialogOpen);
 
   const loadIncidents = async () => {
@@ -158,28 +158,8 @@ export function PcIncidentsPanel({ pcId }: PcIncidentsPanelProps) {
         reportedByName: user.displayName,
         reportedByEmail: user.email,
         attachments: [],
-      });
+      }, newIncidentFile || undefined);
       console.log('✅ Incidència creada amb ID:', createdIncident.id);
-
-      // Subir foto si existe
-      if (newIncidentFile) {
-        console.log('📤 Pujant foto a Google Drive...');
-        try {
-          await addIncidentAttachment(createdIncident.id, newIncidentFile, pcId);
-          console.log('✅ Foto pujada correctament');
-          
-          // Registrar adjunto en logs
-          await logAction(
-            { uid: user.uid, email: user.email, displayName: user.displayName, role: user.role },
-            'INCIDENT_ATTACHMENT',
-            `Foto adjuntada a incidència: "${newIncident.title}" - ${newIncidentFile.name}`,
-            pcId
-          );
-        } catch (uploadError) {
-          console.error('❌ Error pujant foto:', uploadError);
-          alert('Error al pujar la foto: ' + uploadError);
-        }
-      }
 
       // Registrar en logs
       await logAction(

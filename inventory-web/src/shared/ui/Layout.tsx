@@ -29,57 +29,74 @@ import {
   History,
   BarChart,
   CheckCircle,
+  MeetingRoom,
+  TableView,
+  QrCode2,
+  CloudDownload,
 } from '@mui/icons-material';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../modules/auth/useAuth';
 import { LogoutButton } from '../../modules/auth/LogoutButton';
 import { ThemeToggleButton } from '../../modules/auth/ThemeToggleButton';
+import { WhatsNewDialog } from './WhatsNewDialog';
 
 const drawerWidth = 280;
 
 export const Layout = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user } = useAuth();
-  
+
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isMobile = useMediaQuery('(max-width:480px)');
+
+
 
   const handleDrawerToggle = () => {
     setMobileOpen((prev) => !prev);
   };
 
-  const menuItems = useMemo(
+  const staticMenuItems = useMemo(
     () => [
       // Dashboard principal
-      { text: 'Tauler', icon: <Dashboard />, path: '/', roles: ['student', 'teacher', 'admin', 'intern'] },
-      
-  // Sección PCs y su analítica
-  { text: 'PCs', icon: <Computer />, path: '/pcs', roles: ['student', 'teacher', 'admin', 'intern'] },
-  { text: 'Analítica PCs', icon: <Analytics />, path: '/analytics', roles: ['admin', 'teacher'] },
-      
-  // Sección Dispositius y sus estadísticas
-  { text: 'Dispositius', icon: <Computer />, path: '/assets', roles: ['student', 'teacher', 'admin', 'intern'] },
-  { text: 'Estadístiques Dispositius', icon: <BarChart />, path: '/stats', roles: ['admin', 'teacher'] },
-      
-  // Sección Incidències (STUDENT no ve incidències de dispositius, INTERN no ve cap incidència)
-  { text: 'Incidències Assets', icon: <BugReport />, path: '/asset-incidents', roles: ['teacher', 'admin'] },
-  { text: 'Totes les Incidències', icon: <BugReport />, path: '/incidents', roles: ['admin', 'teacher'] },
-      
+      { text: 'Tauler', icon: <Dashboard />, path: '/', roles: ['admin', 'operator', 'consultant'] },
+
+      // Sección PCs y su analítica
+      { text: 'PCs', icon: <Computer />, path: '/pcs', roles: ['admin', 'operator', 'consultant'] },
+      { text: 'Analítica PCs', icon: <Analytics />, path: '/analytics', roles: ['admin', 'operator', 'consultant'] },
+
+      // Sección Dispositius y sus estadísticas
+      { text: 'Dispositius', icon: <Computer />, path: '/assets', roles: ['admin', 'operator', 'consultant'] },
+      { text: 'Estadístiques Dispositius', icon: <BarChart />, path: '/stats', roles: ['admin', 'operator', 'consultant'] },
+      { text: 'Informes Avançats', icon: <TableView />, path: '/reports', roles: ['admin', 'operator', 'consultant'] },
+
+      // Sección Incidències
+      { text: 'Incidències Assets', icon: <BugReport />, path: '/asset-incidents', roles: ['admin', 'operator', 'consultant'] },
+      { text: 'Totes les Incidències', icon: <BugReport />, path: '/incidents', roles: ['admin', 'operator', 'consultant'] },
+
       // Accesorios
-      { text: 'Accessoris', icon: <Build />, path: '/accesorios', roles: ['teacher', 'admin', 'intern'] },
-      
+      { text: 'Accessoris', icon: <Build />, path: '/accesorios', roles: ['admin', 'operator'] },
+
+      // Aulas
+      { text: 'Aules', icon: <MeetingRoom />, path: '/classrooms', roles: ['admin', 'operator', 'consultant'] },
+
+      // Generador de Etiquetas
+      { text: 'Etiquetes QR', icon: <QrCode2 />, path: '/labels', roles: ['admin', 'operator'] },
+      { text: 'Instal·lació agent', icon: <CloudDownload />, path: '/agent-install', roles: ['admin', 'operator'] },
+
       // Sección Administración
-      { text: 'Administració', icon: <AdminPanelSettings />, path: '/admin', roles: ['admin', 'teacher'] },
+      { text: 'Administració', icon: <AdminPanelSettings />, path: '/admin', roles: ['admin'] },
       { text: 'Historial Global', icon: <History />, path: '/admin/history', roles: ['admin'] },
-      { text: 'Validació Sistema', icon: <CheckCircle />, path: '/checklist', roles: ['admin'] },
-      
+      { text: 'Validació Sistema', icon: <CheckCircle />, path: '/checklist', roles: ['admin', 'operator'] },
+
       // Perfil
-      { text: 'Perfil', icon: <Person />, path: '/profile', roles: ['student', 'teacher', 'admin', 'intern'] },
+      { text: 'Perfil', icon: <Person />, path: '/profile', roles: ['admin', 'operator', 'consultant'] },
     ],
     []
   );
+
+  const menuItems = staticMenuItems;
 
   const isActivePath = (path: string) => {
     if (path === '/') {
@@ -114,70 +131,70 @@ export const Layout = () => {
           }}
         />
       </Toolbar>
-      
+
       <Divider sx={{ mx: 2 }} />
-      
+
       <List sx={{ px: 2, py: 2, flexGrow: 1 }}>
         {menuItems.map((item) => {
-            // Ocultar si el usuario no tiene el rol necesario
-            if (!item.roles.includes(user?.role ?? 'student')) {
-              return null;
-            }
-            
-            const active = isActivePath(item.path);
-            return (
-              <ListItemButton
-                key={item.text}
-                selected={active}
-                onClick={() => {
-                  navigate(item.path);
-                  if (isMobile) {
-                    handleDrawerToggle();
-                  }
-                }}
-                sx={{
-                  borderRadius: 3,
-                  mb: 0.5,
-                  minHeight: 56,
-                  px: 2,
-                  transition: 'all 0.2s cubic-bezier(0.2, 0, 0, 1)',
+          // Ocultar si el usuario no tiene el rol necesario
+          if (!item.roles.includes(user?.role ?? 'student')) {
+            return null;
+          }
+
+          const active = isActivePath(item.path);
+          return (
+            <ListItemButton
+              key={item.text}
+              selected={active}
+              onClick={() => {
+                navigate(item.path);
+                if (isMobile) {
+                  handleDrawerToggle();
+                }
+              }}
+              sx={{
+                borderRadius: 3,
+                mb: 0.5,
+                minHeight: 56,
+                px: 2,
+                transition: 'all 0.2s cubic-bezier(0.2, 0, 0, 1)',
+                '&:hover': {
+                  bgcolor: 'action.hover',
+                },
+                '&.Mui-selected': {
+                  bgcolor: 'primary.main',
+                  color: 'primary.contrastText',
                   '&:hover': {
-                    bgcolor: 'action.hover',
+                    bgcolor: 'primary.dark',
                   },
-                  '&.Mui-selected': {
-                    bgcolor: 'primary.main',
+                  '& .MuiListItemIcon-root': {
                     color: 'primary.contrastText',
-                    '&:hover': {
-                      bgcolor: 'primary.dark',
-                    },
-                    '& .MuiListItemIcon-root': {
-                      color: 'primary.contrastText',
-                    },
                   },
+                },
+              }}
+            >
+              <ListItemIcon
+                sx={{
+                  color: active ? 'inherit' : 'text.secondary',
+                  minWidth: 40,
                 }}
               >
-                <ListItemIcon
-                  sx={{
-                    color: active ? 'inherit' : 'text.secondary',
-                    minWidth: 40,
-                  }}
-                >
-                  {item.icon}
-                </ListItemIcon>
-                <ListItemText
-                  primary={item.text}
-                  primaryTypographyProps={{ 
-                    fontWeight: active ? 600 : 500,
-                    fontSize: '0.95rem',
-                  }}
-                />
-              </ListItemButton>
-            );
-          })}
+                {item.icon}
+              </ListItemIcon>
+              <ListItemText
+                primary={item.text}
+                primaryTypographyProps={{
+                  fontWeight: active ? 600 : 500,
+                  fontSize: '0.95rem',
+                }}
+              />
+            </ListItemButton>
+          );
+        })}
       </List>
-      
+
       <Divider sx={{ mx: 2 }} />
-      
+
       <Box sx={{ p: 2 }}>
         <Paper
           elevation={0}
@@ -206,20 +223,20 @@ export const Layout = () => {
               {!user?.photoURL && (user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || 'U')}
             </Avatar>
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-              <Typography 
-                variant="body2" 
+              <Typography
+                variant="body2"
                 noWrap
-                sx={{ 
+                sx={{
                   fontWeight: 600,
                   fontSize: '0.9rem',
                 }}
               >
                 {user?.displayName || user?.email?.split('@')[0] || 'Usuari'}
               </Typography>
-              <Typography 
-                variant="caption" 
+              <Typography
+                variant="caption"
                 noWrap
-                sx={{ 
+                sx={{
                   color: 'text.secondary',
                   fontSize: '0.75rem',
                   display: 'block',
@@ -227,9 +244,9 @@ export const Layout = () => {
               >
                 {user?.email || 'Sense correu'}
               </Typography>
-              <Typography 
-                variant="caption" 
-                sx={{ 
+              <Typography
+                variant="caption"
+                sx={{
                   color: 'primary.main',
                   fontSize: '0.7rem',
                   fontWeight: 600,
@@ -266,15 +283,15 @@ export const Layout = () => {
             aria-label="Obrir menú"
             edge="start"
             onClick={handleDrawerToggle}
-            sx={{ 
-              mr: 2, 
+            sx={{
+              mr: 2,
               display: { sm: 'none' },
               borderRadius: 2,
             }}
           >
             <MenuIcon />
           </IconButton>
-          
+
           <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center' }}>
             <Box
               onClick={() => navigate('/')}
@@ -294,9 +311,9 @@ export const Layout = () => {
               />
             </Box>
           </Box>
-          
+
           <Box sx={{ flexGrow: 1 }} />
-          
+
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <ThemeToggleButton />
             <LogoutButton />
@@ -346,6 +363,7 @@ export const Layout = () => {
           <Outlet />
         </Box>
       </Box>
+      <WhatsNewDialog />
     </Box>
   );
 };

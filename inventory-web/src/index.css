@@ -19,10 +19,35 @@
 body {
   margin: 0;
   min-height: 100%;
+  overflow-x: hidden;
 }
 
 #root {
   min-height: 100%;
+}
+
+/* Optimizaciones móvil */
+@media (max-width: 600px) {
+  body {
+    font-size: 14px;
+  }
+  
+  /* Evitar zoom en inputs en iOS */
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  
+  /* Mejorar táctil en botones */
+  button, a {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 /* Scrollbars personalizados con Material You */

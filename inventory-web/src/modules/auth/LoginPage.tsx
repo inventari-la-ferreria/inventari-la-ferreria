@@ -11,11 +11,13 @@ import {
   Stack,
   TextField,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import { Google as GoogleIcon, Lock as LockIcon } from '@mui/icons-material';
 import { useAuth } from './useAuth';
 
 export const LoginPage = () => {
+  const isMobile = useMediaQuery('(max-width:480px)');
   const { signInWithGoogle, signInWithEmail, user } = useAuth();
   const navigate = useNavigate();
 
@@ -78,15 +80,15 @@ export const LoginPage = () => {
           sx={{
             width: '100%',
             maxWidth: 440,
-            p: { xs: 4, sm: 5 },
+            p: { xs: 3, md: 5 },
             display: 'flex',
             flexDirection: 'column',
             gap: 3,
           }}
         >
           <Stack spacing={1} alignItems="center">
-            <LockIcon color="primary" fontSize="large" />
-            <Typography component="h1" variant="h5">
+            <LockIcon color="primary" fontSize={isMobile ? "medium" : "large"} />
+            <Typography component="h1" variant={isMobile ? "h6" : "h5"}>
               La Ferreria Inventari
             </Typography>
             <Typography variant="body2" color="text.secondary" align="center">

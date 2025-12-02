@@ -1,4 +1,4 @@
-import { Box, Paper, Skeleton, Stack, Typography } from '@mui/material';
+import { Box, Paper, Skeleton, Stack, Typography, useMediaQuery } from '@mui/material';
 import { format } from 'date-fns';
 import { useStats } from '../api/useStats';
 import { MaintenanceChart } from '../components/MaintenanceChart';
@@ -6,6 +6,7 @@ import { StatsCards } from '../components/StatsCards';
 import { StatusChart } from '../components/StatusChart';
 
 export const DashboardPage = () => {
+  const isMobile = useMediaQuery('(max-width:480px)');
   const { stats, isLoadingStats, actions = [] } = useStats();
 
   const statusData = stats ? [
@@ -68,9 +69,9 @@ export const DashboardPage = () => {
   })();
 
   return (
-    <Stack spacing={3}>
+    <Stack spacing={3} sx={{ p: { xs: 2, md: 0 } }}>
       <Box>
-        <Typography variant="h4" gutterBottom>
+        <Typography variant={isMobile ? "h5" : "h4"} gutterBottom>
           Tauler
         </Typography>
         <Typography variant="body2" color="text.secondary">
@@ -82,12 +83,12 @@ export const DashboardPage = () => {
 
       {/* Secció 'Últimes accions' eliminada segons petició de l'usuari */}
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
-        <Paper sx={{ p: 3, minHeight: 300, display: 'flex', flexDirection: 'column' }}>
-          <Typography variant="h6" gutterBottom>
+      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr', gap: 3 }}>
+        <Paper sx={{ p: { xs: 2, md: 3 }, minHeight: { xs: 250, md: 300 }, display: 'flex', flexDirection: 'column' }}>
+          <Typography variant={isMobile ? "subtitle1" : "h6"} gutterBottom>
             Estat d'equips
           </Typography>
-          <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center' }}>
+          <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {isLoadingStats ? (
               <Skeleton variant="circular" width={160} height={160} sx={{ mx: 'auto' }} />
             ) : (
@@ -95,8 +96,8 @@ export const DashboardPage = () => {
             )}
           </Box>
         </Paper>
-        <Paper sx={{ p: 3, minHeight: 300, display: 'flex', flexDirection: 'column' }}>
-          <Typography variant="h6" gutterBottom>
+        <Paper sx={{ p: { xs: 2, md: 3 }, minHeight: { xs: 250, md: 300 }, display: 'flex', flexDirection: 'column' }}>
+          <Typography variant={isMobile ? "subtitle1" : "h6"} gutterBottom>
             Manteniments iniciats
           </Typography>
           <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center' }}>

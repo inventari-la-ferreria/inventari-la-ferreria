@@ -2,8 +2,12 @@
 import {
   Box,
   Button,
+  Card,
+  CardActions,
+  CardContent,
   Chip,
   type ChipProps,
+  Divider,
   IconButton,
   InputAdornment,
   Paper,
@@ -19,7 +23,6 @@ import {
   TextField,
   Typography,
   useMediaQuery,
-  useTheme,
 } from '@mui/material';
 import {
   Edit as EditIcon,
@@ -29,6 +32,7 @@ import {
   Search as SearchIcon,
   Visibility as ViewIcon,
   Download as DownloadIcon,
+  School as SchoolIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -41,6 +45,7 @@ import { QrScanner } from '../components/QrScanner';
 import { QrViewerDialog } from '../components/QrViewerDialog';
 import { generatePcReport } from '../../../services/pcReport';
 import { downloadAllQrs } from '../../../services/bulkQr';
+import { ExamModeDialog } from '../components/ExamModeDialog';
 
 const PAGE_SIZE = 10;
 
@@ -63,6 +68,15 @@ const formatDate = (value?: Date | string | null) => {
   return Number.isNaN(date.getTime()) ? 'Sense dades' : date.toLocaleDateString();
 };
 
+const getAgentVersion = (pc: Pc) => {
+  if (!pc.updateStatus?.message) return null;
+  const msg = pc.updateStatus.message;
+  // Try to extract version "vX.X.X"
+  const match = msg.match(/v\d+\.\d+\.\d+/);
+  if (match) return match[0];
+  return msg;
+};
+
 type FirestorePc = Omit<Pc, 'createdAt' | 'updatedAt'> & {
   createdAt?: Timestamp | Date | null;
   updatedAt?: Timestamp | Date | null;
@@ -72,9 +86,8 @@ export const PcsListPage = () => {
   const runningProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
   const navigate = useNavigate();
   const { user } = useAuth();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const canManage = user?.role === 'teacher' || user?.role === 'admin' || user?.role === 'intern';
+  const isMobile = useMediaQuery('(max-width:480px)');
+  const canManage = user?.role === 'admin' || user?.role === 'operator';
 
   const [page, setPage] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
@@ -83,6 +96,7 @@ export const PcsListPage = () => {
   const [selectedPc, setSelectedPc] = useState<Pc | undefined>(undefined);
   const [isQrViewerOpen, setIsQrViewerOpen] = useState(false);
   const [selectedQrPc, setSelectedQrPc] = useState<Pc | undefined>(undefined);
+  const [isExamModeDialogOpen, setIsExamModeDialogOpen] = useState(false);
 
   const { data: pcs = [], isLoading } = useQuery({
     queryKey: ['pcs'],
@@ -169,7 +183,7 @@ export const PcsListPage = () => {
           <Typography variant="caption">Firebase project: {runningProjectId}</Typography>
         </Box>
       )}
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="space-between">
+      <Stack spacing={2}>
         <Box>
           <Typography variant="h4" gutterBottom>
             Equips
@@ -178,35 +192,58 @@ export const PcsListPage = () => {
             Gestiona i consulta el llistat complet d'equips registrats.
           </Typography>
         </Box>
-        <Stack direction="row" spacing={2} alignItems="center">
-          <TextField
-            size="small"
-            placeholder="Cercar per tag, ubicació, responsable o núm. SACE"
-            value={searchTerm}
-            onChange={handleSearchChange}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
-            }}
-          />
-          <Button 
-            variant="outlined" 
-            startIcon={<DownloadIcon />} 
+
+        <TextField
+          size="small"
+          fullWidth
+          placeholder={isMobile ? "Cercar equip..." : "Cercar per tag, ubicació, responsable o núm. SACE"}
+          value={searchTerm}
+          onChange={handleSearchChange}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon fontSize="small" />
+              </InputAdornment>
+            ),
+          }}
+        />
+
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button
+            variant="outlined"
+            startIcon={<DownloadIcon />}
             onClick={handleDownloadAllQrs}
             disabled={filteredPcs.length === 0}
+            size={isMobile ? "small" : "medium"}
           >
             {isMobile ? 'QRs' : 'Descarregar QRs'}
           </Button>
-          <Button variant="outlined" startIcon={<QrScannerIcon />} onClick={() => setIsQrScannerOpen(true)}>
+          <Button
+            variant="outlined"
+            startIcon={<QrScannerIcon />}
+            onClick={() => setIsQrScannerOpen(true)}
+            size={isMobile ? "small" : "medium"}
+          >
             {isMobile ? 'Escanejar' : 'Escanejar QR'}
           </Button>
-          {/* Botón de debug eliminado */}
           {canManage && (
-            <Button variant="contained" onClick={() => setIsFormOpen(true)}>
-              Nou equip
+            <Button
+              variant="contained"
+              onClick={() => setIsFormOpen(true)}
+              size={isMobile ? "small" : "medium"}
+            >
+              + {isMobile ? 'Nou' : 'Nou equip'}
+            </Button>
+          )}
+          {canManage && (
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={<SchoolIcon />}
+              onClick={() => setIsExamModeDialogOpen(true)}
+              size={isMobile ? "small" : "medium"}
+            >
+              {isMobile ? 'Examen' : 'Modo Examen'}
             </Button>
           )}
         </Stack>
@@ -240,22 +277,123 @@ export const PcsListPage = () => {
         />
       )}
 
-      <Paper sx={{ overflow: 'hidden' }}>
-        <TableContainer>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Etiqueta</TableCell>
-                <TableCell>Estat</TableCell>
-                <TableCell>Ubicació</TableCell>
-                <TableCell>Responsable</TableCell>
-                <TableCell>Actualitzat</TableCell>
-                <TableCell align="right">Accions</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {isLoading
-                ? Array.from({ length: PAGE_SIZE }).map((_, index) => (
+      <ExamModeDialog
+        open={isExamModeDialogOpen}
+        onClose={() => setIsExamModeDialogOpen(false)}
+      />
+
+      {/* Vista móvil - Cards */}
+      {isMobile ? (
+        <Stack spacing={2}>
+          {isLoading
+            ? Array.from({ length: 5 }).map((_, index) => (
+              <Card key={index}>
+                <CardContent>
+                  <Skeleton variant="text" width="60%" height={32} />
+                  <Skeleton variant="text" width="40%" />
+                  <Skeleton variant="text" width="80%" />
+                </CardContent>
+              </Card>
+            ))
+            : paginatedPcs.map((pc) => (
+              <Card key={pc.id} sx={{ cursor: 'pointer' }} onClick={() => handleViewPc(pc.id)}>
+                <CardContent>
+                  <Stack spacing={1}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                      <Typography variant="h6" component="div">
+                        {pc.tag}
+                      </Typography>
+                      <Chip
+                        label={pc.status.toUpperCase()}
+                        color={getStatusColor(pc.status)}
+                        size="small"
+                        sx={{ fontWeight: 600 }}
+                      />
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      📍 {pc.location}
+                    </Typography>
+                    {pc.owner && (
+                      <Typography variant="body2" color="text.secondary">
+                        👤 {pc.owner}
+                      </Typography>
+                    )}
+                    {pc.updateStatus?.message && (
+                      <Typography variant="body2" color="text.secondary">
+                        🤖 Agent: {getAgentVersion(pc)}
+                      </Typography>
+                    )}
+                    <Typography variant="caption" color="text.secondary">
+                      Actualitzat: {formatDate(pc.updatedAt ?? pc.createdAt)}
+                    </Typography>
+                  </Stack>
+                </CardContent>
+                <Divider />
+                <CardActions sx={{ justifyContent: 'flex-end', px: 2 }}>
+                  <IconButton
+                    size="small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenQr(pc);
+                    }}
+                    title="Veure QR"
+                  >
+                    <QrIcon />
+                  </IconButton>
+                  {canManage && (
+                    <IconButton
+                      size="small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEditPc(pc);
+                      }}
+                      title="Editar"
+                    >
+                      <EditIcon />
+                    </IconButton>
+                  )}
+                  {canManage && (
+                    <IconButton
+                      size="small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePrintReport(pc);
+                      }}
+                      title="Generar informe"
+                    >
+                      <PrintIcon />
+                    </IconButton>
+                  )}
+                </CardActions>
+              </Card>
+            ))}
+          {!isLoading && paginatedPcs.length === 0 && (
+            <Paper sx={{ p: 4, textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary">
+                No s'han trobat equips que coincideixin amb la cerca.
+              </Typography>
+            </Paper>
+          )}
+        </Stack>
+      ) : (
+        /* Vista desktop - Tabla */
+        <Paper sx={{ overflow: 'hidden' }}>
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Etiqueta</TableCell>
+                  <TableCell>Estat</TableCell>
+                  <TableCell>Ubicació</TableCell>
+                  <TableCell>Responsable</TableCell>
+                  <TableCell>Agent</TableCell>
+                  <TableCell>Actualitzat</TableCell>
+                  <TableCell align="right">Accions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {isLoading
+                  ? Array.from({ length: PAGE_SIZE }).map((_, index) => (
                     <TableRow key={index}>
                       <TableCell>
                         <Skeleton variant="text" width={120} />
@@ -270,6 +408,9 @@ export const PcsListPage = () => {
                         <Skeleton variant="text" width={140} />
                       </TableCell>
                       <TableCell>
+                        <Skeleton variant="text" width={80} />
+                      </TableCell>
+                      <TableCell>
                         <Skeleton variant="text" width={100} />
                       </TableCell>
                       <TableCell align="right">
@@ -277,14 +418,26 @@ export const PcsListPage = () => {
                       </TableCell>
                     </TableRow>
                   ))
-                : paginatedPcs.map((pc) => (
+                  : paginatedPcs.map((pc) => (
                     <TableRow key={pc.id} hover>
                       <TableCell>{pc.tag}</TableCell>
                       <TableCell>
-                        <Chip label={pc.status.toUpperCase()} color={getStatusColor(pc.status)} size="small" sx={{ fontWeight: 600 }} />
+                        <Chip label={(pc.status || 'desconocido').toUpperCase()} color={getStatusColor(pc.status)} size="small" sx={{ fontWeight: 600 }} />
                       </TableCell>
                       <TableCell>{pc.location}</TableCell>
                       <TableCell>{pc.owner}</TableCell>
+                      <TableCell>
+                        {getAgentVersion(pc) ? (
+                          <Chip
+                            label={getAgentVersion(pc)}
+                            size="small"
+                            variant="outlined"
+                            color="info"
+                          />
+                        ) : (
+                          <Typography variant="caption" color="text.secondary">-</Typography>
+                        )}
+                      </TableCell>
                       <TableCell>{formatDate(pc.updatedAt ?? pc.createdAt)}</TableCell>
                       <TableCell align="right">
                         <IconButton size="small" onClick={() => handleViewPc(pc.id)} title="Veure detalls">
@@ -307,28 +460,44 @@ export const PcsListPage = () => {
                     </TableRow>
                   ))}
 
-              {!isLoading && paginatedPcs.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} align="center">
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>
-                      No s'han trobat equips que coincideixin amb la cerca.
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        <TablePagination
-          component="div"
-          count={filteredPcs.length}
-          rowsPerPage={PAGE_SIZE}
-          rowsPerPageOptions={[PAGE_SIZE]}
-          page={page}
-          onPageChange={handleChangePage}
-          onRowsPerPageChange={() => undefined}
-        />
-      </Paper>
+                {!isLoading && paginatedPcs.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} align="center">
+                      <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>
+                        No s'han trobat equips que coincideixin amb la cerca.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <TablePagination
+            component="div"
+            count={filteredPcs.length}
+            rowsPerPage={PAGE_SIZE}
+            rowsPerPageOptions={[PAGE_SIZE]}
+            page={page}
+            onPageChange={handleChangePage}
+            onRowsPerPageChange={() => undefined}
+          />
+        </Paper>
+      )}
+
+      {/* Paginación para móvil */}
+      {isMobile && (
+        <Paper>
+          <TablePagination
+            component="div"
+            count={filteredPcs.length}
+            rowsPerPage={PAGE_SIZE}
+            rowsPerPageOptions={[PAGE_SIZE]}
+            page={page}
+            onPageChange={handleChangePage}
+            onRowsPerPageChange={() => undefined}
+          />
+        </Paper>
+      )}
     </Box>
   );
 };

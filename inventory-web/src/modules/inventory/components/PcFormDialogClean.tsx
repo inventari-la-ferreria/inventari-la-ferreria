@@ -12,6 +12,7 @@ import {
   Box,
   Stack,
   IconButton,
+  CircularProgress,
 } from '@mui/material';
 import { Close as CloseIcon } from '@mui/icons-material';
 import { useForm, Controller } from 'react-hook-form';
@@ -24,6 +25,63 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useQrGenerator } from '../../qr/useQrGenerator';
 import type { Pc, PcStatus } from '../../../shared/types';
 import { logAction } from '../../../services/logs';
+import { checkDuplicatePC, getNextPcTag } from '../../../services/pcs';
+import { listClassrooms } from '../../../services/classrooms';
+import type { Classroom } from '../../../types/classroom';
+import { collection as firestoreCollection, query as firestoreQuery, where, getDocs } from 'firebase/firestore';
+
+/**
+ * Sincronizar PC con aula: actualizar assignedPCs en la aula correspondiente
+ */
+const syncPCWithClassroom = async (
+  pcId: string,
+  oldLocation: string,
+  newLocation: string,
+  userId: string
+) => {
+  if (oldLocation === newLocation) return;
+
+  try {
+    const classroomsRef = firestoreCollection(db, 'classrooms');
+
+    // Remover de aula anterior si existe
+    if (oldLocation) {
+      const oldQuery = firestoreQuery(classroomsRef, where('name', '==', oldLocation));
+      const oldSnapshot = await getDocs(oldQuery);
+      
+      for (const classroomDoc of oldSnapshot.docs) {
+        const assignedPCs = classroomDoc.data().assignedPCs || [];
+        if (assignedPCs.includes(pcId)) {
+          await updateDoc(doc(db, 'classrooms', classroomDoc.id), {
+            assignedPCs: assignedPCs.filter((id: string) => id !== pcId),
+            updatedAt: Timestamp.now(),
+            updatedBy: userId,
+          });
+        }
+      }
+    }
+
+    // Agregar a nueva aula si existe
+    if (newLocation) {
+      const newQuery = firestoreQuery(classroomsRef, where('name', '==', newLocation));
+      const newSnapshot = await getDocs(newQuery);
+      
+      for (const classroomDoc of newSnapshot.docs) {
+        const assignedPCs = classroomDoc.data().assignedPCs || [];
+        if (!assignedPCs.includes(pcId)) {
+          await updateDoc(doc(db, 'classrooms', classroomDoc.id), {
+            assignedPCs: [...assignedPCs, pcId],
+            updatedAt: Timestamp.now(),
+            updatedBy: userId,
+          });
+        }
+      }
+    }
+  } catch (error) {
+    console.error('Error sincronitzant PC amb aula:', error);
+    // No lanzar error para no bloquear el guardado del PC
+  }
+};
 
 const pcSchema = z.object({
   tag: z.string().min(1, 'El tag és obligatori'),
@@ -32,9 +90,12 @@ const pcSchema = z.object({
   saceNumber: z.string().optional(),
   specs: z.object({
     cpu: z.string().min(1, 'CPU és obligatori'),
-    ram: z.string().min(1, 'RAM és obligatòria'),
-    storage: z.string().min(1, 'Emmagatzematge és obligatori'),
+    ramCapacity: z.string().min(1, 'Capacitat RAM és obligatòria'),
+    ramType: z.string().min(1, 'Tipus de RAM és obligatori'),
+    storageCapacity: z.string().min(1, 'Capacitat emmagatzematge és obligatòria'),
+    storageType: z.string().min(1, 'Tipus d\'emmagatzematge és obligatori'),
     gpu: z.string().optional(),
+    psu: z.string().optional(),
     os: z.string().min(1, 'Sistema operatiu és obligatori'),
     model: z.string().min(1, 'Model és obligatori'),
   }),
@@ -61,13 +122,19 @@ const STATUSES: { value: PcStatus; label: string }[] = [
   { value: 'retired', label: 'Retirat' },
 ];
 
+const RAM_TYPES = ['DDR3', 'DDR4', 'DDR5'];
+const STORAGE_TYPES = ['HDD', 'SSD', 'NVMe', 'M.2 SSD', 'SATA SSD'];
+
 export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [loadingTag, setLoadingTag] = useState(false);
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
+  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const queryClient = useQueryClient();
   const { generateAndUploadQr } = useQrGenerator();
 
-  const { control, handleSubmit, reset, formState: { errors } } = useForm<PcFormData>({
+  const { control, handleSubmit, reset, setValue, formState: { errors } } = useForm<PcFormData>({
     resolver: zodResolver(pcSchema),
     defaultValues: pc
       ? {
@@ -77,9 +144,12 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
           saceNumber: (pc as any).saceNumber || '',
           specs: {
             cpu: (pc as any).specs?.cpu || (pc as any).cpu || '',
-            ram: (pc as any).specs?.ram || (pc as any).ram || '',
-            storage: (pc as any).specs?.storage || (pc as any).storage || '',
+            ramCapacity: String((pc as any).specs?.ramCapacity || (pc as any).ram_gb || ''),
+            ramType: (pc as any).specs?.ramType || (pc as any).ram_type || 'DDR4',
+            storageCapacity: String((pc as any).specs?.storageCapacity || (pc as any).storage_capacity_gb || ''),
+            storageType: (pc as any).specs?.storageType || (pc as any).storage_type || 'SSD',
             gpu: (pc as any).specs?.gpu || (pc as any).gpu || '',
+            psu: (pc as any).specs?.psu || '',
             os: (pc as any).specs?.os || (pc as any).os || '',
             model: (pc as any).specs?.model || (pc as any).model || (pc as any).brand_model || '',
           },
@@ -94,23 +164,48 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
           status: 'ok',
           location: '',
           saceNumber: '',
-          specs: { cpu: '', ram: '', storage: '', gpu: '', os: '', model: '' },
+          specs: { cpu: '', ramCapacity: '', ramType: 'DDR4', storageCapacity: '', storageType: 'SSD', gpu: '', psu: '', os: '', model: '' },
           network: { ipAddress: '', macAddress: '', hostname: '' },
         },
   });
 
+  // Generar TAG automáticamente al abrir el diálogo para nuevo PC
   useEffect(() => {
-    if (open && pc) {
-      reset({
+    const generateTag = async () => {
+      if (open && !pc) {
+        setLoadingTag(true);
+        try {
+          const nextTag = await getNextPcTag();
+          setValue('tag', nextTag);
+        } catch (error) {
+          console.error('Error generant TAG automàtic:', error);
+        } finally {
+          setLoadingTag(false);
+        }
+      }
+    };
+    generateTag();
+  }, [open, pc, setValue]);
+
+  useEffect(() => {
+    if (open) {
+      setDuplicateError(null);
+      // Cargar aulas
+      listClassrooms().then(setClassrooms).catch(console.error);
+      if (pc) {
+        reset({
         tag: pc.tag || '',
         status: pc.status || 'ok',
         location: pc.location || '',
         saceNumber: (pc as any).saceNumber || '',
         specs: {
           cpu: (pc as any).specs?.cpu || (pc as any).cpu || '',
-          ram: (pc as any).specs?.ram || (pc as any).ram || '',
-          storage: (pc as any).specs?.storage || (pc as any).storage || '',
+          ramCapacity: String((pc as any).specs?.ramCapacity || (pc as any).ram_gb || ''),
+          ramType: (pc as any).specs?.ramType || (pc as any).ram_type || 'DDR4',
+          storageCapacity: String((pc as any).specs?.storageCapacity || (pc as any).storage_capacity_gb || ''),
+          storageType: (pc as any).specs?.storageType || (pc as any).storage_type || 'SSD',
           gpu: (pc as any).specs?.gpu || (pc as any).gpu || '',
+          psu: (pc as any).specs?.psu || '',
           os: (pc as any).specs?.os || (pc as any).os || '',
           model: (pc as any).specs?.model || (pc as any).model || (pc as any).brand_model || '',
         },
@@ -120,6 +215,7 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
           hostname: (pc as any).network?.hostname || '',
         },
       });
+      }
     }
   }, [open, pc, reset]);
 
@@ -128,13 +224,38 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
 
     try {
       setLoading(true);
+      setDuplicateError(null);
 
+      // Verificar duplicados antes de guardar
+      const duplicateCheck = await checkDuplicatePC(
+        data.tag,
+        data.saceNumber,
+        pc?.id // Excluir el PC actual si estamos editando
+      );
+
+      if (duplicateCheck.isDuplicate) {
+        const fieldName = duplicateCheck.duplicateField === 'identifier' ? 'identificador' : 'número SACE';
+        const existingTag = duplicateCheck.existingPc?.tag || 'desconegut';
+        setDuplicateError(`Ja existeix un PC amb aquest ${fieldName}: ${existingTag}`);
+        setLoading(false);
+        return;
+      }
+
+      // Convertir los datos del formulario al formato de la BD
       const pcData = {
         tag: data.tag,
         status: data.status,
         location: data.location,
+        owner: '',
         saceNumber: data.saceNumber || null,
-        specs: data.specs,
+        cpu: data.specs.cpu,
+        gpu: data.specs.gpu || '',
+        ram_gb: Number(data.specs.ramCapacity),
+        ram_type: data.specs.ramType,
+        storage_capacity_gb: Number(data.specs.storageCapacity),
+        storage_type: data.specs.storageType,
+        brand_model: data.specs.model,
+        specs: data.specs, // Guardar también en specs para compatibilidad
         network: data.network || {},
         updatedAt: Timestamp.now(),
       };
@@ -148,6 +269,9 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
         const toStatus = (data.status || '').toLowerCase();
 
         await updateDoc(pcRef, pcData);
+
+        // Sincronizar con aula si cambió la ubicación
+        await syncPCWithClassroom(pc.id, pc.location || '', data.location || '', user.uid);
 
         // Mensaje de log con detalle del cambio de estado si aplica
         let logMessage = `PC "${data.tag}" actualitzat`;
@@ -175,6 +299,11 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
 
         const docRef = await addDoc(collection(db, 'pcs'), newPcData);
 
+        // Sincronizar con aula si se asignó ubicación
+        if (data.location) {
+          await syncPCWithClassroom(docRef.id, '', data.location, user.uid);
+        }
+
         // Generar QR
         try {
           await generateAndUploadQr(docRef.id, data.tag);
@@ -195,6 +324,7 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
   queryClient.invalidateQueries({ queryKey: ['pcs'] });
   queryClient.invalidateQueries({ queryKey: ['stats'] });
   queryClient.invalidateQueries({ queryKey: ['latest-actions'] });
+  queryClient.invalidateQueries({ queryKey: ['classrooms'] });
       onSuccess();
       onClose();
     } catch (error) {
@@ -221,6 +351,23 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
       <form onSubmit={handleSubmit(onSubmit)}>
         <DialogContent dividers>
           <Stack spacing={3}>
+            {duplicateError && (
+              <Box
+                sx={{
+                  p: 2,
+                  borderRadius: 1,
+                  bgcolor: 'error.light',
+                  color: 'error.contrastText',
+                  border: '1px solid',
+                  borderColor: 'error.main',
+                }}
+              >
+                <Typography variant="body2" fontWeight="bold">
+                  ⚠️ Error: {duplicateError}
+                </Typography>
+              </Box>
+            )}
+            
             {/* Informació General */}
             <Box>
               <Typography variant="subtitle1" gutterBottom fontWeight="bold">
@@ -237,7 +384,12 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
                         label="Tag / Identificador"
                         fullWidth
                         error={!!errors.tag}
-                        helperText={errors.tag?.message}
+                        helperText={errors.tag?.message || (!pc ? 'Generat automàticament' : '')}
+                        InputProps={{
+                          readOnly: !pc,
+                          endAdornment: loadingTag ? <CircularProgress size={20} /> : null,
+                        }}
+                        disabled={loadingTag}
                       />
                     )}
                   />
@@ -263,11 +415,21 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
                     render={({ field }) => (
                       <TextField
                         {...field}
+                        select
                         label="Ubicació / Aula"
                         fullWidth
                         error={!!errors.location}
-                        helperText={errors.location?.message}
-                      />
+                        helperText={errors.location?.message || 'Selecciona una aula o escriu una ubicació personalitzada'}
+                      >
+                        <MenuItem value="">
+                          <em>Sense assignar</em>
+                        </MenuItem>
+                        {classrooms.map((classroom) => (
+                          <MenuItem key={classroom.id} value={classroom.name}>
+                            {classroom.name} (Edifici {classroom.building}, Pis {classroom.floor})
+                          </MenuItem>
+                        ))}
+                      </TextField>
                     )}
                   />
                   <Controller
@@ -333,63 +495,120 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                   <Controller
-                    name="specs.ram"
+                    name="specs.ramCapacity"
                     control={control}
                     render={({ field }) => (
                       <TextField
                         {...field}
-                        label="RAM"
+                        label="Capacitat RAM (GB)"
                         fullWidth
-                        error={!!errors.specs?.ram}
-                        helperText={errors.specs?.ram?.message}
-                        placeholder="16 GB DDR4"
+                        type="number"
+                        error={!!errors.specs?.ramCapacity}
+                        helperText={errors.specs?.ramCapacity?.message}
+                        placeholder="8, 16, 32..."
                       />
                     )}
                   />
                   <Controller
-                    name="specs.gpu"
+                    name="specs.ramType"
                     control={control}
                     render={({ field }) => (
                       <TextField
                         {...field}
-                        label="GPU (opcional)"
+                        select
+                        label="Tipus de RAM"
                         fullWidth
-                        placeholder="NVIDIA GTX 1660, Intel UHD..."
-                      />
+                        error={!!errors.specs?.ramType}
+                        helperText={errors.specs?.ramType?.message}
+                      >
+                        {RAM_TYPES.map((type) => (
+                          <MenuItem key={type} value={type}>
+                            {type}
+                          </MenuItem>
+                        ))}
+                      </TextField>
                     )}
                   />
                 </Stack>
 
+                <Controller
+                  name="specs.gpu"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="GPU (opcional)"
+                      fullWidth
+                      placeholder="NVIDIA GTX 1660, Intel UHD..."
+                    />
+                  )}
+                />
+
+                <Controller
+                  name="specs.psu"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Font d'Alimentació (opcional)"
+                      fullWidth
+                      placeholder="500W, 650W 80+ Bronze..."
+                    />
+                  )}
+                />
+
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                   <Controller
-                    name="specs.storage"
+                    name="specs.storageCapacity"
                     control={control}
                     render={({ field }) => (
                       <TextField
                         {...field}
-                        label="Emmagatzematge"
+                        label="Capacitat Emmagatzematge (GB)"
                         fullWidth
-                        error={!!errors.specs?.storage}
-                        helperText={errors.specs?.storage?.message}
-                        placeholder="512 GB SSD, 1 TB HDD..."
+                        type="number"
+                        error={!!errors.specs?.storageCapacity}
+                        helperText={errors.specs?.storageCapacity?.message}
+                        placeholder="256, 512, 1024..."
                       />
                     )}
                   />
                   <Controller
-                    name="specs.os"
+                    name="specs.storageType"
                     control={control}
                     render={({ field }) => (
                       <TextField
                         {...field}
-                        label="Sistema Operatiu"
+                        select
+                        label="Tipus d'Emmagatzematge"
                         fullWidth
-                        error={!!errors.specs?.os}
-                        helperText={errors.specs?.os?.message}
-                        placeholder="Windows 11, Ubuntu 22.04..."
-                      />
+                        error={!!errors.specs?.storageType}
+                        helperText={errors.specs?.storageType?.message}
+                      >
+                        {STORAGE_TYPES.map((type) => (
+                          <MenuItem key={type} value={type}>
+                            {type}
+                          </MenuItem>
+                        ))}
+                      </TextField>
                     )}
                   />
                 </Stack>
+
+                <Controller
+                  name="specs.os"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Sistema Operatiu"
+                      fullWidth
+                      error={!!errors.specs?.os}
+                      helperText={errors.specs?.os?.message}
+                      placeholder="Windows 11, Ubuntu 22.04..."
+                    />
+                  )}
+                />
               </Stack>
             </Box>
 

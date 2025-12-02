@@ -587,3 +587,27 @@ export async function reopenIncident(
     throw error;
   }
 }
+
+/**
+ * Elimina totes les incidències (només per a desenvolupament)
+ * PERILL: Aquesta funció elimina TOTES les incidències de la base de dades
+ */
+export async function deleteAllAssetIncidents(): Promise<number> {
+  try {
+    const querySnapshot = await getDocs(collection(db, INCIDENTS_COLLECTION));
+    
+    let deletedCount = 0;
+    
+    // Eliminar totes les incidències
+    for (const docSnap of querySnapshot.docs) {
+      await deleteDoc(doc(db, INCIDENTS_COLLECTION, docSnap.id));
+      deletedCount++;
+    }
+
+    console.log(`🗑️ ${deletedCount} incidències eliminades`);
+    return deletedCount;
+  } catch (error) {
+    console.error('Error eliminant totes les incidències:', error);
+    throw error;
+  }
+}

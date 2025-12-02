@@ -24,7 +24,7 @@ export const QrScanner = ({ open, onClose }: QrScannerProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraControls = useRef<ScannerControls | null>(null);
-  const isMobile = useMediaQuery('(max-width:600px)');
+  const isMobile = useMediaQuery('(max-width:480px)');
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -77,8 +77,11 @@ export const QrScanner = ({ open, onClose }: QrScannerProps) => {
         return;
       }
 
-      const preferredDevice =
-        videoDevices.find((device) => device.label.toLowerCase().includes('back')) ?? videoDevices[0];
+      // En móviles, buscar explícitamente la cámara trasera
+      const preferredDevice = videoDevices.find((device) => {
+        const label = device.label.toLowerCase();
+        return label.includes('back') || label.includes('rear') || label.includes('trasera') || label.includes('environment');
+      }) ?? videoDevices[videoDevices.length - 1]; // Si no encuentra, usa la última (suele ser trasera)
 
       if (!videoRef.current) return;
 

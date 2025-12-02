@@ -16,6 +16,8 @@ import {
   TableBody,
   TableRow,
   TableCell,
+  IconButton,
+  useMediaQuery,
 } from '@mui/material';
 import {
   Edit as EditIcon,
@@ -65,6 +67,7 @@ export default function AssetDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isMobile = useMediaQuery('(max-width:480px)');
   const [asset, setAsset] = useState<Asset | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +80,7 @@ export default function AssetDetailPage() {
   const [logs, setLogs] = useState<any[]>([]);
   const [linkedPc, setLinkedPc] = useState<Pc | null>(null);
 
-  const canEdit = user?.role === 'admin' || user?.role === 'teacher' || user?.role === 'intern';
+  const canEdit = user?.role === 'admin' || user?.role === 'operator';
   const [isQrDialogOpen, setIsQrDialogOpen] = useState(false);
 
   const loadAsset = async () => {
@@ -186,20 +189,36 @@ export default function AssetDetailPage() {
   }
 
   return (
-    <Box p={3}>
-      {/* Header */}
-      <Stack direction="row" spacing={2} alignItems="center" mb={3}>
-        <Button
-          startIcon={<ArrowBackIcon />}
-          onClick={() => navigate('/assets')}
+    <Box p={{ xs: 2, md: 3 }}>
+      {/* Botón retroceso móvil */}
+      {isMobile && (
+        <IconButton 
+          onClick={() => navigate('/assets')} 
+          sx={{ 
+            mb: 2,
+            bgcolor: 'action.hover',
+            '&:hover': { bgcolor: 'action.selected' }
+          }}
         >
-          Tornar
-        </Button>
+          <ArrowBackIcon />
+        </IconButton>
+      )}
+      
+      {/* Header */}
+      <Stack direction={isMobile ? "column" : "row"} spacing={2} alignItems={isMobile ? "stretch" : "center"} mb={3}>
+        {!isMobile && (
+          <Button
+            startIcon={<ArrowBackIcon />}
+            onClick={() => navigate('/assets')}
+          >
+            Tornar
+          </Button>
+        )}
         <Box flex={1}>
           <Stack direction="row" spacing={2} alignItems="center">
-            <ComputerIcon fontSize="large" />
+            <ComputerIcon fontSize={isMobile ? "medium" : "large"} />
             <Box>
-              <Typography variant="h5">
+              <Typography variant={isMobile ? "h6" : "h5"}>
                 {DEVICE_TYPE_LABELS[asset.deviceType]} - {asset.saceId}
               </Typography>
               <Typography variant="body2" color="text.secondary">
@@ -213,6 +232,8 @@ export default function AssetDetailPage() {
             variant="contained"
             startIcon={<EditIcon />}
             onClick={() => setEditDialogOpen(true)}
+            size={isMobile ? "small" : "medium"}
+            fullWidth={isMobile}
           >
             Editar
           </Button>
@@ -221,7 +242,18 @@ export default function AssetDetailPage() {
 
       {/* Tabs */}
       <Paper>
-        <Tabs value={tabValue} onChange={handleTabChange}>
+        <Tabs 
+          value={tabValue} 
+          onChange={handleTabChange}
+          variant="scrollable"
+          scrollButtons="auto"
+          sx={{
+            '& .MuiTab-root': {
+              fontSize: { xs: '0.875rem', md: '1rem' },
+              minWidth: { xs: 80, md: 120 },
+            }
+          }}
+        >
           <Tab label="General" />
           <Tab label="Especificacions" />
           <Tab label="Xarxa" />
@@ -485,7 +517,7 @@ export default function AssetDetailPage() {
         {/* Tab Incidències */}
         {tabValue === 3 && (
           <Box p={3}>
-            {user && user.role !== 'student' && user.role !== 'intern' ? (
+            {user && user.role === 'consultant' ? (
               <>
                 {/* Botón para crear nueva incidencia */}
                 {canEdit && (

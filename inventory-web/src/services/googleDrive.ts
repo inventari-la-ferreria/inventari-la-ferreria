@@ -1,5 +1,6 @@
 ﻿import { collection, addDoc, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../app/firebase';
+import { API_URL } from '../config/api';
 
 // Interfaz para el tipo de incidencia
 export interface Incident {
@@ -20,7 +21,7 @@ export const createIncident = async (incident: Omit<Incident, 'date'>) => {
       date: new Date(),
       status: 'pending',
     };
-    
+
     const docRef = await addDoc(collection(db, 'incidents'), incidentData);
     return { id: docRef.id, ...incidentData };
   } catch (error) {
@@ -52,7 +53,7 @@ export const uploadToDrive = async (file: File, folderId: string) => {
     formData.append('folderId', folderId);
 
     // Esta URL deberá ser reemplazada por tu endpoint real
-    const response = await fetch('/api/upload-to-drive', {
+    const response = await fetch(`${API_URL}/upload-to-drive`, {
       method: 'POST',
       body: formData,
     });
@@ -73,7 +74,7 @@ export const uploadToDrive = async (file: File, folderId: string) => {
 export const createDriveFolder = async (pcId: string) => {
   try {
     // Esta URL deberá ser reemplazada por tu endpoint real
-    const response = await fetch('/api/create-drive-folder', {
+    const response = await fetch(`${API_URL}/create-drive-folder`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

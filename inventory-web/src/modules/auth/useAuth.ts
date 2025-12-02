@@ -16,12 +16,20 @@ export const useAuth = () => {
   useEffect(() => {
     let attemptedProfileSync = false;
     setLoading(true);
-    
+
+    // Timeout de seguridad: si después de 5 segundos sigue en loading, forzar false
+    const loadingTimeout = setTimeout(() => {
+      console.warn('⚠️ Timeout de autenticación alcanzado, forzando loading=false');
+      setLoading(false);
+    }, 5000);
+
     // Escuchar cambios en el estado de autenticación
     const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
       console.log('🔄 Auth state changed. User:', firebaseUser?.email || 'null');
-      
+
       try {
+        clearTimeout(loadingTimeout); // Limpiar timeout cuando Auth responde
+        
         if (firebaseUser) {
           const email = (firebaseUser.email ?? '').toLowerCase();
 
@@ -108,6 +116,7 @@ export const useAuth = () => {
               role: (existingData.role as User['role']) ?? (allowedDoc?.role as User['role']) ?? 'student',
               displayName: updates.displayName!,
               photoURL: updates.photoURL,
+              lastSeenWhatsNewVersion: existingData.lastSeenWhatsNewVersion,
             };
             setUser(mergedForState);
           } else {
@@ -136,20 +145,28 @@ export const useAuth = () => {
           setUser(null);
           setIsAllowed(false);
         }
+      } catch (error) {
+        console.error('❌ Error crítico en onAuthStateChanged:', error);
+        setUser(null);
+        setIsAllowed(false);
       } finally {
+        clearTimeout(loadingTimeout);
         setLoading(false);
         console.log('✅ Loading completado');
       }
     });
-    
-    return () => unsubscribe();
+
+    return () => {
+      clearTimeout(loadingTimeout);
+      unsubscribe();
+    };
   }, []);
 
   const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    
+
     // No forzar dominio específico - permitir cualquier cuenta Google
-    provider.setCustomParameters({ 
+    provider.setCustomParameters({
       prompt: 'select_account'
     });
 
@@ -178,7 +195,8 @@ export const useAuth = () => {
   const signOut = () => auth.signOut();
 
   const isAdmin = user?.role === 'admin';
-  const isTeacher = user?.role === 'teacher';
+  const isOperator = user?.role === 'operator';
+  const isConsultant = user?.role === 'consultant';
 
   return {
     user,
@@ -188,6 +206,7 @@ export const useAuth = () => {
     signInWithEmail,
     signOut,
     isAdmin,
-    isTeacher,
+    isOperator,
+    isConsultant,
   };
 };

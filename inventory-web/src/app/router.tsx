@@ -16,9 +16,16 @@ import { ActionHistoryGlobalPage } from '../modules/inventory/pages/ActionHistor
 import AssetsListPage from '../modules/assets/pages/AssetsListPage';
 import AssetDetailPage from '../modules/assets/pages/AssetDetailPage';
 import AssetIncidentsPage from '../modules/assets/pages/AssetIncidentsPage';
+import AdvancedReportsPage from '../modules/reports/pages/AdvancedReportsPage';
 import StatsPage from '../modules/stats/pages/StatsPage';
 import ChecklistPage from '../modules/compliance/pages/ChecklistPage';
 import { Layout } from '../shared/ui/Layout';
+import { ClassroomsListPage } from '../modules/classrooms/pages/ClassroomsListPage';
+import { ClassroomFormPage } from '../modules/classrooms/pages/ClassroomFormPage';
+import { SyncPCsClassroomsPage } from '../modules/admin/pages/SyncPCsClassroomsPage';
+import { MigratePCTagsPage } from '../modules/admin/pages/MigratePCTagsPage';
+import { LabelGeneratorPage } from '../modules/inventory/pages/LabelGeneratorPage';
+import { AgentInstallPage } from '../modules/inventory/pages/AgentInstallPage';
 
 export const router = createBrowserRouter([
   {
@@ -60,7 +67,7 @@ export const router = createBrowserRouter([
       {
         path: 'stats',
         element: (
-          <RoleGuard allowed={['admin', 'teacher']}>
+          <RoleGuard allowed={['admin', 'operator', 'consultant']}>
             <StatsPage />
           </RoleGuard>
         ),
@@ -68,7 +75,7 @@ export const router = createBrowserRouter([
       {
         path: 'checklist',
         element: (
-          <RoleGuard allowed={['admin']}>
+          <RoleGuard allowed={['admin', 'operator']}>
             <ChecklistPage />
           </RoleGuard>
         ),
@@ -76,15 +83,47 @@ export const router = createBrowserRouter([
       {
         path: 'accesorios',
         element: (
-          <RoleGuard allowed={['teacher', 'admin', 'intern']}>
+          <RoleGuard allowed={['admin', 'operator']}>
             <AccessoriesPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: 'classrooms',
+        element: (
+          <RoleGuard allowed={['admin', 'operator', 'consultant']}>
+            <ClassroomsListPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: 'agent-install',
+        element: (
+          <RoleGuard allowed={['admin', 'operator']}>
+            <AgentInstallPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: 'classrooms/create',
+        element: (
+          <RoleGuard allowed={['admin']}>
+            <ClassroomFormPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: 'classrooms/:id',
+        element: (
+          <RoleGuard allowed={['admin']}>
+            <ClassroomFormPage />
           </RoleGuard>
         ),
       },
       {
         path: 'analytics',
         element: (
-          <RoleGuard allowed={['admin', 'teacher']}>
+          <RoleGuard allowed={['admin', 'operator', 'consultant']}>
             <AnalyticsPage />
           </RoleGuard>
         ),
@@ -92,15 +131,23 @@ export const router = createBrowserRouter([
       {
         path: 'incidents',
         element: (
-          <RoleGuard allowed={['admin', 'teacher']}>
+          <RoleGuard allowed={['admin', 'operator', 'consultant']}>
             <AllIncidentsPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: 'reports',
+        element: (
+          <RoleGuard allowed={['admin', 'operator', 'consultant']}>
+            <AdvancedReportsPage />
           </RoleGuard>
         ),
       },
       {
         path: 'admin',
         element: (
-          <RoleGuard allowed={['admin', 'teacher']}>
+          <RoleGuard allowed={['admin']}>
             <AdminPage />
           </RoleGuard>
         ),
@@ -114,6 +161,30 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: 'admin/sync-pcs',
+        element: (
+          <RoleGuard allowed={['admin']}>
+            <SyncPCsClassroomsPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: 'admin/migrate-tags',
+        element: (
+          <RoleGuard allowed={['admin']}>
+            <MigratePCTagsPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: 'labels',
+        element: (
+          <RoleGuard allowed={['admin', 'operator']}>
+            <LabelGeneratorPage />
+          </RoleGuard>
+        ),
+      },
+      {
         path: 'profile',
         element: <ProfilePage />,
       },
@@ -121,10 +192,10 @@ export const router = createBrowserRouter([
         path: 'not-registered',
         element: <NotRegistered />,
       },
-        {
-          path: 'scanner',
-          element: <ScannerPage />,
-        },
+      {
+        path: 'scanner',
+        element: <ScannerPage />,
+      },
       {
         path: '*',
         element: <Navigate to="/" replace />,

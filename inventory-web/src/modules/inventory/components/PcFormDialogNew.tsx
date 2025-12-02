@@ -12,6 +12,7 @@ import {
   Box,
   Stack,
   IconButton,
+  CircularProgress,
 } from '@mui/material';
 import { Close as CloseIcon } from '@mui/icons-material';
 import { useForm, Controller } from 'react-hook-form';
@@ -24,6 +25,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useQrGenerator } from '../../qr/useQrGenerator';
 import type { Pc, PcStatus } from '../../../shared/types';
 import { logAction } from '../../../services/logs';
+import { getNextPcTag } from '../../../services/pcs';
 
 const pcSchema = z.object({
   tag: z.string().min(1, 'El tag és obligatori'),
@@ -64,10 +66,11 @@ const STATUSES: { value: PcStatus; label: string }[] = [
 export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [loadingTag, setLoadingTag] = useState(false);
   const queryClient = useQueryClient();
   const { generateAndUploadQr } = useQrGenerator();
 
-  const { control, handleSubmit, reset, formState: { errors } } = useForm<PcFormData>({
+  const { control, handleSubmit, reset, setValue, formState: { errors } } = useForm<PcFormData>({
     resolver: zodResolver(pcSchema),
     defaultValues: pc
       ? {
@@ -98,6 +101,24 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
           network: { ipAddress: '', macAddress: '', hostname: '' },
         },
   });
+
+  // Generar TAG automáticamente al abrir el diálogo para nuevo PC
+  useEffect(() => {
+    const generateTag = async () => {
+      if (open && !pc) {
+        setLoadingTag(true);
+        try {
+          const nextTag = await getNextPcTag();
+          setValue('tag', nextTag);
+        } catch (error) {
+          console.error('Error generant TAG automàtic:', error);
+        } finally {
+          setLoadingTag(false);
+        }
+      }
+    };
+    generateTag();
+  }, [open, pc, setValue]);
 
   useEffect(() => {
     if (open && pc) {
@@ -237,7 +258,12 @@ export const PcFormDialog = ({ open, onClose, pc, onSuccess }: PcFormDialogProps
                         label="Tag / Identificador"
                         fullWidth
                         error={!!errors.tag}
-                        helperText={errors.tag?.message}
+                        helperText={errors.tag?.message || (!pc ? 'Generat automàticament' : '')}
+                        InputProps={{
+                          readOnly: !pc,
+                          endAdornment: loadingTag ? <CircularProgress size={20} /> : null,
+                        }}
+                        disabled={loadingTag}
                       />
                     )}
                   />

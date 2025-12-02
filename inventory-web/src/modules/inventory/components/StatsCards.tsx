@@ -15,21 +15,25 @@ interface StatsCardProps {
 const StatsCard = ({ title, value, icon, color }: StatsCardProps) => (
   <Paper
     sx={{
-      p: 2,
+      p: { xs: 1.5, sm: 2 },
       display: 'flex',
       alignItems: 'center',
-      gap: 2,
+      gap: { xs: 1.5, sm: 2 },
       bgcolor: `${color}1A`,
       border: '1px solid',
       borderColor: `${color}55`,
-      minHeight: 92,
+      minHeight: { xs: 80, sm: 92 },
       borderRadius: 3,
     }}
   >
-    {icon}
+    <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+      {icon}
+    </Box>
     <div>
-      <Typography variant="h4">{value}</Typography>
-      <Typography variant="subtitle1" color="text.secondary">
+      <Typography variant="h4" sx={{ fontSize: { xs: '1.75rem', sm: '2.125rem' } }}>
+        {value}
+      </Typography>
+      <Typography variant="subtitle1" color="text.secondary" sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}>
         {title}
       </Typography>
     </div>

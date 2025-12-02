@@ -85,7 +85,7 @@ export const generatePcReport = async (pc: Pc) => {
       id: doc.id,
       ...doc.data(),
     })) as Component[];
-    
+
     // Ordenar componentes por tipo
     components.sort((a, b) => a.type.localeCompare(b.type));
 
@@ -107,13 +107,13 @@ export const generatePcReport = async (pc: Pc) => {
         // Normalizar fechas de comentarios si existen
         comments: Array.isArray(data.comments)
           ? (data.comments as any[]).map((c) => ({
-              ...c,
-              createdAt: c?.createdAt?.toDate?.() || (c?.createdAt ? new Date(c.createdAt) : null),
-            })) as IncidentComment[]
+            ...c,
+            createdAt: c?.createdAt?.toDate?.() || (c?.createdAt ? new Date(c.createdAt) : null),
+          })) as IncidentComment[]
           : [],
       };
     }) as Incident[];
-    
+
     // Ordenar incidencias por fecha (más recientes primero)
     incidents.sort((a, b) => {
       const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -129,7 +129,7 @@ export const generatePcReport = async (pc: Pc) => {
     const docDefinition: TDocumentDefinitions = {
       pageSize: 'A4',
       pageMargins: [40, 80, 40, 60],
-      
+
       header: (currentPage, pageCount) => {
         return {
           margin: [40, 20, 40, 0],
@@ -274,6 +274,36 @@ export const generatePcReport = async (pc: Pc) => {
                   style: 'value',
                 },
               ],
+              // ✨ Versión del Agente
+              ...((pc as any).updateStatus?.message ? [[
+                {
+                  text: 'Versió Agent:',
+                  style: 'labelBold',
+                  fillColor: '#F5F5F5',
+                },
+                {
+                  text: (() => {
+                    const msg = (pc as any).updateStatus.message;
+                    const match = msg.match(/v\d+\.\d+\.\d+/);
+                    return match ? match[0] : msg;
+                  })(),
+                  style: 'value',
+                },
+              ]] : []),
+              // ✨ Modo Examen
+              [
+                {
+                  text: 'Mode Examen:',
+                  style: 'labelBold',
+                  fillColor: '#F5F5F5',
+                },
+                {
+                  text: (pc as any).examMode ? 'ACTIVAT' : 'Desactivat',
+                  style: 'value',
+                  color: (pc as any).examMode ? '#D32F2F' : '#388E3C',
+                  bold: (pc as any).examMode,
+                },
+              ],
             ],
           },
           layout: {
@@ -336,11 +366,11 @@ export const generatePcReport = async (pc: Pc) => {
                   fillColor: '#F5F5F5',
                 },
                 {
-                  text: pc.storage_capacity_gb && pc.storage_type 
+                  text: pc.storage_capacity_gb && pc.storage_type
                     ? `${pc.storage_capacity_gb} GB (${pc.storage_type})`
-                    : pc.storage_capacity_gb 
-                    ? `${pc.storage_capacity_gb} GB`
-                    : 'No especificat',
+                    : pc.storage_capacity_gb
+                      ? `${pc.storage_capacity_gb} GB`
+                      : 'No especificat',
                   style: 'value',
                 },
               ],
@@ -374,51 +404,51 @@ export const generatePcReport = async (pc: Pc) => {
         },
         components.length > 0
           ? {
-              style: 'section',
-              table: {
-                widths: ['25%', '40%', '20%', '15%'],
-                headerRows: 1,
-                body: [
-                  [
-                    { text: 'Tipus', style: 'tableHeader', fillColor: '#6750A4', color: 'white' },
-                    { text: 'Nom', style: 'tableHeader', fillColor: '#6750A4', color: 'white' },
-                    { text: 'Marca', style: 'tableHeader', fillColor: '#6750A4', color: 'white' },
-                    { text: 'Estat', style: 'tableHeader', fillColor: '#6750A4', color: 'white' },
-                  ],
-                  ...components.map((component, index) => [
-                    {
-                      text: getComponentTypeLabel(component.type),
-                      fillColor: index % 2 === 0 ? '#F9F9F9' : 'white',
-                    },
-                    {
-                      text: component.name || '-',
-                      fillColor: index % 2 === 0 ? '#F9F9F9' : 'white',
-                    },
-                    {
-                      text: component.vendor || '-',
-                      fillColor: index % 2 === 0 ? '#F9F9F9' : 'white',
-                    },
-                    {
-                      text: getStatusLabel(component.status || 'active'),
-                      color: getStatusColor(component.status || 'ok'),
-                      fillColor: index % 2 === 0 ? '#F9F9F9' : 'white',
-                    },
-                  ]),
+            style: 'section',
+            table: {
+              widths: ['25%', '40%', '20%', '15%'],
+              headerRows: 1,
+              body: [
+                [
+                  { text: 'Tipus', style: 'tableHeader', fillColor: '#6750A4', color: 'white' },
+                  { text: 'Nom', style: 'tableHeader', fillColor: '#6750A4', color: 'white' },
+                  { text: 'Marca', style: 'tableHeader', fillColor: '#6750A4', color: 'white' },
+                  { text: 'Estat', style: 'tableHeader', fillColor: '#6750A4', color: 'white' },
                 ],
-              },
-              layout: {
-                hLineWidth: () => 1,
-                vLineWidth: () => 1,
-                hLineColor: () => '#E0E0E0',
-                vLineColor: () => '#E0E0E0',
-              },
-              margin: [0, 0, 0, 20],
-            }
-          : {
-              text: 'No hi ha accessoris registrats',
-              style: 'emptyState',
-              margin: [0, 0, 0, 20],
+                ...components.map((component, index) => [
+                  {
+                    text: getComponentTypeLabel(component.type),
+                    fillColor: index % 2 === 0 ? '#F9F9F9' : 'white',
+                  },
+                  {
+                    text: component.name || '-',
+                    fillColor: index % 2 === 0 ? '#F9F9F9' : 'white',
+                  },
+                  {
+                    text: component.vendor || '-',
+                    fillColor: index % 2 === 0 ? '#F9F9F9' : 'white',
+                  },
+                  {
+                    text: getStatusLabel(component.status || 'active'),
+                    color: getStatusColor(component.status || 'ok'),
+                    fillColor: index % 2 === 0 ? '#F9F9F9' : 'white',
+                  },
+                ]),
+              ],
             },
+            layout: {
+              hLineWidth: () => 1,
+              vLineWidth: () => 1,
+              hLineColor: () => '#E0E0E0',
+              vLineColor: () => '#E0E0E0',
+            },
+            margin: [0, 0, 0, 20],
+          }
+          : {
+            text: 'No hi ha accessoris registrats',
+            style: 'emptyState',
+            margin: [0, 0, 0, 20],
+          },
 
         // Incidencias
         {
@@ -428,117 +458,117 @@ export const generatePcReport = async (pc: Pc) => {
         },
         incidents.length > 0
           ? ({
-              stack: incidents.map((incident, index) => ({
-                stack: [
-                  {
-                    columns: [
-                      {
-                        width: '*',
-                        text: `Incidència #${incidents.length - index}`,
-                        style: 'incidentTitle',
-                      },
-                      {
-                        width: 'auto',
-                        text: formatDate(incident.createdAt),
-                        style: 'incidentDate',
-                      },
+            stack: incidents.map((incident, index) => ({
+              stack: [
+                {
+                  columns: [
+                    {
+                      width: '*',
+                      text: `Incidència #${incidents.length - index}`,
+                      style: 'incidentTitle',
+                    },
+                    {
+                      width: 'auto',
+                      text: formatDate(incident.createdAt),
+                      style: 'incidentDate',
+                    },
+                  ],
+                  margin: [0, 0, 0, 5],
+                },
+                {
+                  text: incident.description || 'Sense descripció',
+                  style: 'incidentDescription',
+                  margin: [0, 0, 0, 5],
+                },
+                {
+                  columns: [
+                    {
+                      width: '50%',
+                      text: [
+                        { text: 'Reportat per: ', bold: true },
+                        { text: incident.reportedByName || incident.createdBy || 'Desconegut' },
+                      ],
+                      fontSize: 9,
+                    },
+                    {
+                      width: '50%',
+                      text: [
+                        { text: 'Estat: ', bold: true },
+                        {
+                          text: incident.resolvedAt ? 'Resolta' : 'Pendent',
+                          color: incident.resolvedAt ? '#4CAF50' : '#FF9800',
+                        },
+                      ],
+                      fontSize: 9,
+                    },
+                  ],
+                },
+                incident.resolvedAt
+                  ? {
+                    text: [
+                      { text: 'Resuelta el: ', bold: true },
+                      { text: formatDate(incident.resolvedAt) },
+                      incident.resolvedBy ? ` por ${incident.resolvedBy}` : '',
                     ],
-                    margin: [0, 0, 0, 5],
-                  },
-                  {
-                    text: incident.description || 'Sense descripció',
-                    style: 'incidentDescription',
-                    margin: [0, 0, 0, 5],
-                  },
-                  {
-                    columns: [
-                      {
-                        width: '50%',
-                        text: [
-                          { text: 'Reportat per: ', bold: true },
-                          { text: incident.reportedByName || incident.createdBy || 'Desconegut' },
-                        ],
-                        fontSize: 9,
-                      },
-                      {
-                        width: '50%',
-                        text: [
-                          { text: 'Estat: ', bold: true },
-                          {
-                            text: incident.resolvedAt ? 'Resolta' : 'Pendent',
-                            color: incident.resolvedAt ? '#4CAF50' : '#FF9800',
-                          },
-                        ],
-                        fontSize: 9,
-                      },
-                    ],
-                  },
-                  incident.resolvedAt
-                    ? {
-                        text: [
-                          { text: 'Resuelta el: ', bold: true },
-                          { text: formatDate(incident.resolvedAt) },
-                          incident.resolvedBy ? ` por ${incident.resolvedBy}` : '',
-                        ],
-                        fontSize: 9,
-                        color: '#666666',
-                        margin: [0, 3, 0, 0],
-                      }
-                    : {},
-                  // Comentarios de la incidencia (si existen)
-                  (incident.comments && incident.comments.length > 0)
-                    ? {
-                        margin: [0, 8, 0, 0],
-                        stack: [
-                          { text: 'Comentaris', style: 'incidentTitle', margin: [0, 0, 0, 4] },
-                          ...incident.comments.map((comment) => ({
-                            margin: [0, 0, 0, 4],
-                            table: {
-                              widths: ['*'],
-                              body: [[
+                    fontSize: 9,
+                    color: '#666666',
+                    margin: [0, 3, 0, 0],
+                  }
+                  : {},
+                // Comentarios de la incidencia (si existen)
+                (incident.comments && incident.comments.length > 0)
+                  ? {
+                    margin: [0, 8, 0, 0],
+                    stack: [
+                      { text: 'Comentaris', style: 'incidentTitle', margin: [0, 0, 0, 4] },
+                      ...incident.comments.map((comment) => ({
+                        margin: [0, 0, 0, 4],
+                        table: {
+                          widths: ['*'],
+                          body: [[
+                            {
+                              margin: [6, 4, 6, 4],
+                              stack: [
                                 {
-                                  margin: [6, 4, 6, 4],
-                                  stack: [
-                                    {
-                                      text:
-                                        `${(comment.createdByName || comment.createdBy || 'Anònim')} - ${formatDateTime(
-                                          comment.createdAt || undefined,
-                                        )}`,
-                                      fontSize: 9,
-                                      color: '#666',
-                                      margin: [0, 0, 0, 2],
-                                    },
-                                    { text: comment.content || '', fontSize: 10 },
-                                  ],
+                                  text:
+                                    `${(comment.createdByName || comment.createdBy || 'Anònim')} - ${formatDateTime(
+                                      comment.createdAt || undefined,
+                                    )}`,
+                                  fontSize: 9,
+                                  color: '#666',
+                                  margin: [0, 0, 0, 2],
                                 },
-                              ]],
+                                { text: comment.content || '', fontSize: 10 },
+                              ],
                             },
-                            layout: 'noBorders',
-                          })),
-                        ],
-                      }
-                    : {},
-                  {
-                    canvas: [
-                      {
-                        type: 'line',
-                        x1: 0,
-                        y1: 5,
-                        x2: 515,
-                        y2: 5,
-                        lineWidth: 1,
-                        lineColor: '#E0E0E0',
-                      },
+                          ]],
+                        },
+                        layout: 'noBorders',
+                      })),
                     ],
-                    margin: [0, 10, 0, index < incidents.length - 1 ? 10 : 0],
-                  },
-                ],
-              })),
-            } as Content)
+                  }
+                  : {},
+                {
+                  canvas: [
+                    {
+                      type: 'line',
+                      x1: 0,
+                      y1: 5,
+                      x2: 515,
+                      y2: 5,
+                      lineWidth: 1,
+                      lineColor: '#E0E0E0',
+                    },
+                  ],
+                  margin: [0, 10, 0, index < incidents.length - 1 ? 10 : 0],
+                },
+              ],
+            })),
+          } as Content)
           : {
-              text: 'No hi ha incidències registrades',
-              style: 'emptyState',
-            },
+            text: 'No hi ha incidències registrades',
+            style: 'emptyState',
+          },
       ],
 
       styles: {

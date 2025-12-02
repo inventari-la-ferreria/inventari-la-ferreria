@@ -11,7 +11,7 @@ export const ensureUserProfile = async (firebaseUser: any) => {
     uid: firebaseUser.uid,
     email: firebaseUser.email ?? '',
     displayName: firebaseUser.displayName ?? firebaseUser.email ?? '',
-    role: 'student',
+    role: 'consultant',
   };
 
   if (snap.exists()) {
@@ -38,7 +38,7 @@ export const getCurrentUserProfile = async (uid: string) => {
   return snap.data() as User;
 };
 
-export const hasRole = (user: User | null, role: 'admin' | 'teacher' | 'intern' | 'student') => {
+export const hasRole = (user: User | null, role: 'admin' | 'operator' | 'consultant') => {
   if (!user) return false;
   // admin has all privileges
   if (user.role === 'admin') return true;

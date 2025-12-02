@@ -60,7 +60,7 @@ export async function ensureSignedIn() {
 
 export async function getRole(uid: string): Promise<Role> {
   const snap = await getDoc(doc(db, 'users', uid));
-  const role = snap.exists() ? (snap.data().role as Role || 'student') : 'student';
+  const role = snap.exists() ? (snap.data().role as Role || 'consultant') : 'consultant';
   return role;
 }
 

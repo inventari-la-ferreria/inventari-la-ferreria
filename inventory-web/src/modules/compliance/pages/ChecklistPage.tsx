@@ -17,6 +17,7 @@ import {
   Button,
   Card,
   CardContent,
+  useMediaQuery,
 } from '@mui/material';
 import {
   CheckCircle as CheckCircleIcon,
@@ -320,13 +321,13 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'role_based_security',
     title: 'Seguretat basada en rols',
-    description: 'Admin, teacher, student amb permisos diferenciats',
+    description: 'Admin, operator, consultant amb permisos diferenciats',
     category: 'security',
     severity: 'critical',
     check: async () => {
-      const roles = ['admin', 'teacher', 'student', 'intern'];
+      const roles = ['admin', 'operator', 'consultant'];
       return { 
-        passed: roles.length === 4,
+        passed: roles.length === 3,
         message: `${roles.length} rols configurats`,
         details: { roles }
       };
@@ -335,6 +336,7 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
 ];
 
 export default function ChecklistPage() {
+  const isMobile = useMediaQuery('(max-width:480px)');
   const [loading, setLoading] = useState(true);
   const [results, setResults] = useState<Record<string, BenchmarkResult>>({});
   const [lastRun, setLastRun] = useState<Date | null>(null);
@@ -411,43 +413,45 @@ export default function ChecklistPage() {
   };
 
   return (
-    <Box p={3}>
+    <Box sx={{ p: { xs: 2, md: 3 } }}>
       <Stack spacing={3}>
         {/* Header */}
-        <Box display="flex" justifyContent="space-between" alignItems="center">
+        <Stack spacing={2}>
           <Box>
-            <Typography variant="h4" gutterBottom fontWeight="bold">
+            <Typography variant={isMobile ? "h5" : "h4"} gutterBottom fontWeight="bold">
               Benchmark del Sistema
             </Typography>
-            <Typography color="text.secondary">
+            <Typography variant="body2" color="text.secondary">
               Validació automàtica i monitorització de l'estat del sistema
             </Typography>
           </Box>
           <Button
             variant="contained"
-            startIcon={<RefreshIcon />}
+            startIcon={!isMobile && <RefreshIcon />}
             onClick={runChecks}
             disabled={loading}
+            size={isMobile ? "small" : "medium"}
+            fullWidth={isMobile}
           >
-            Actualitzar
+            {isMobile ? 'Actualitzar' : 'Actualitzar'}
           </Button>
-        </Box>
+        </Stack>
 
         {/* Health Score Cards */}
         <Box 
           sx={{ 
             display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: 'repeat(4, 1fr)' },
-            gap: 3
+            gridTemplateColumns: '1fr',
+            gap: 2
           }}
         >
           <Card sx={{ height: '100%', bgcolor: allPassed ? 'success.light' : 'error.light' }}>
-            <CardContent>
+            <CardContent sx={{ p: { xs: 2, md: 3 } }}>
               <Stack spacing={1}>
-                <Typography variant="h3" fontWeight="bold" color={allPassed ? 'success.dark' : 'error.dark'}>
+                <Typography variant={isMobile ? "h4" : "h3"} fontWeight="bold" color={allPassed ? 'success.dark' : 'error.dark'}>
                   {healthScore}%
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color={allPassed ? 'success.dark' : 'error.dark'} fontWeight="medium">
                   Salut del Sistema
                 </Typography>
                 <LinearProgress 
@@ -461,9 +465,9 @@ export default function ChecklistPage() {
           </Card>
 
           <Card sx={{ height: '100%' }}>
-            <CardContent>
+            <CardContent sx={{ p: { xs: 2, md: 3 } }}>
               <Stack spacing={1}>
-                <Typography variant="h3" fontWeight="bold" color="success.main">
+                <Typography variant={isMobile ? "h4" : "h3"} fontWeight="bold" color="success.main">
                   {passedCount}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
@@ -477,19 +481,19 @@ export default function ChecklistPage() {
           </Card>
 
           <Card sx={{ height: '100%', bgcolor: criticalFailed.length > 0 ? 'error.light' : 'inherit' }}>
-            <CardContent>
+            <CardContent sx={{ p: { xs: 2, md: 3 } }}>
               <Stack spacing={1}>
                 <Typography 
-                  variant="h3" 
+                  variant={isMobile ? "h4" : "h3"} 
                   fontWeight="bold" 
                   color={criticalFailed.length > 0 ? 'error.dark' : 'success.main'}
                 >
                   {criticalFailed.length}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color={criticalFailed.length > 0 ? 'error.dark' : 'text.secondary'} fontWeight="medium">
                   Errors Crítics
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" color={criticalFailed.length > 0 ? 'error.dark' : 'text.secondary'}>
                   Requereixen atenció immediata
                 </Typography>
               </Stack>
@@ -497,19 +501,19 @@ export default function ChecklistPage() {
           </Card>
 
           <Card sx={{ height: '100%', bgcolor: warningFailed.length > 0 ? 'warning.light' : 'inherit' }}>
-            <CardContent>
+            <CardContent sx={{ p: { xs: 2, md: 3 } }}>
               <Stack spacing={1}>
                 <Typography 
-                  variant="h3" 
+                  variant={isMobile ? "h4" : "h3"} 
                   fontWeight="bold" 
                   color={warningFailed.length > 0 ? 'warning.dark' : 'success.main'}
                 >
                   {warningFailed.length}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color={warningFailed.length > 0 ? 'warning.dark' : 'text.secondary'} fontWeight="medium">
                   Avisos
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" color={warningFailed.length > 0 ? 'warning.dark' : 'text.secondary'}>
                   Millores recomanades
                 </Typography>
               </Stack>

@@ -19,9 +19,12 @@ import {
   TextField,
   Typography,
   useMediaQuery,
-  useTheme,
   Dialog,
   DialogTitle,
+  Card,
+  CardContent,
+  CardActions,
+  Divider,
   DialogContent,
   DialogActions,
   Snackbar,
@@ -93,8 +96,7 @@ const formatDate = (date: Date | null | undefined): string => {
 };
 
 export const AccessoriesPage = () => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isMobile = useMediaQuery('(max-width:480px)');
   const { user } = useAuth();
   const [page, setPage] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
@@ -137,7 +139,7 @@ export const AccessoriesPage = () => {
     }
   };
 
-  const canManage = user?.role === 'admin' || user?.role === 'teacher' || user?.role === 'intern';
+  const canManage = user?.role === 'admin' || user?.role === 'operator';
 
   const { data: accessories = [], isLoading, refetch } = useQuery({
     queryKey: ['accessories'],
@@ -208,134 +210,252 @@ export const AccessoriesPage = () => {
   };
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="space-between">
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, p: { xs: 2, md: 0 } }}>
+      <Stack spacing={2}>
         <Box>
-          <Typography variant="h4" gutterBottom>
+          <Typography variant={isMobile ? "h5" : "h4"} gutterBottom>
             Accessoris
           </Typography>
           <Typography variant="body2" color="text.secondary">
             Gestiona cables, adaptadors, hubs i altres accessoris de l'inventari.
           </Typography>
         </Box>
-        <Stack direction="row" spacing={2} alignItems="center">
-          <TextField
-            size="small"
-            placeholder="Cercar per nom, tipus o marca"
-            value={searchTerm}
-            onChange={handleSearchChange}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
-            }}
-          />
-          {canManage && (
-            <>
-              <Button variant="outlined" startIcon={<RestoreIcon />} onClick={() => setIsDeletedDialogOpen(true)}>
-                {isMobile ? 'Eliminats' : 'Veure Eliminats'}
-              </Button>
-              <Button variant="contained" startIcon={<AddIcon />} onClick={handleAddAccessory}>
-                {isMobile ? 'Nou' : 'Nou Accessori'}
-              </Button>
-            </>
-          )}
-        </Stack>
+        <TextField
+          size="small"
+          fullWidth
+          placeholder={isMobile ? "Cercar..." : "Cercar per nom, tipus o marca"}
+          value={searchTerm}
+          onChange={handleSearchChange}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon fontSize="small" />
+              </InputAdornment>
+            ),
+          }}
+        />
+        {canManage && (
+          <Stack direction={isMobile ? "column" : "row"} spacing={1}>
+            <Button 
+              variant="outlined" 
+              startIcon={!isMobile && <RestoreIcon />} 
+              onClick={() => setIsDeletedDialogOpen(true)}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
+            >
+              {isMobile ? 'Veure Eliminats' : 'Veure Eliminats'}
+            </Button>
+            <Button 
+              variant="contained" 
+              startIcon={!isMobile && <AddIcon />} 
+              onClick={handleAddAccessory}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
+            >
+              {isMobile ? '+ Nou Accessori' : 'Nou Accessori'}
+            </Button>
+          </Stack>
+        )}
       </Stack>
 
-      <Paper sx={{ width: '100%', overflow: 'hidden' }}>
-        <TableContainer>
-          <Table stickyHeader>
-            <TableHead>
-              <TableRow>
-                <TableCell>Nom</TableCell>
-                <TableCell>Tipus</TableCell>
-                <TableCell>Quantitat</TableCell>
-                <TableCell>Estat</TableCell>
-                <TableCell>Marca</TableCell>
-                <TableCell>Data Compra</TableCell>
-                <TableCell align="right">Accions</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {isLoading &&
-                Array.from({ length: PAGE_SIZE }).map((_, index) => (
-                  <TableRow key={index}>
-                    <TableCell><Skeleton /></TableCell>
-                    <TableCell><Skeleton /></TableCell>
-                    <TableCell><Skeleton /></TableCell>
-                    <TableCell><Skeleton /></TableCell>
-                    <TableCell><Skeleton /></TableCell>
-                    <TableCell><Skeleton /></TableCell>
-                    <TableCell><Skeleton /></TableCell>
-                  </TableRow>
-                ))}
+      {isMobile ? (
+        <Stack spacing={2}>
+          {isLoading &&
+            Array.from({ length: 3 }).map((_, index) => (
+              <Card key={index}>
+                <CardContent>
+                  <Skeleton variant="text" width="60%" height={32} />
+                  <Skeleton variant="text" width="40%" />
+                  <Skeleton variant="text" width="80%" />
+                </CardContent>
+              </Card>
+            ))}
 
-              {!isLoading &&
-                paginatedAccessories.map((accessory) => (
-                  <TableRow key={accessory.id} hover>
-                    <TableCell>{accessory.name}</TableCell>
-                    <TableCell>{getTypeLabel(accessory.type)}</TableCell>
-                    <TableCell>{accessory.quantity}</TableCell>
-                    <TableCell>
+          {!isLoading &&
+            paginatedAccessories.map((accessory) => (
+              <Card key={accessory.id}>
+                <CardContent>
+                  <Stack spacing={1}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                        {accessory.name}
+                      </Typography>
                       <Chip 
                         label={getStatusLabel(accessory.status)} 
                         color={getStatusColor(accessory.status)} 
                         size="small" 
                         sx={{ fontWeight: 600 }} 
                       />
-                    </TableCell>
-                    <TableCell>{accessory.vendor || '-'}</TableCell>
-                    <TableCell>{formatDate(accessory.purchaseDate)}</TableCell>
-                    <TableCell align="right">
-                      {canManage && (
-                        <>
-                          {accessory.pcId && (
-                            <IconButton 
-                              size="small" 
-                              onClick={() => setUnassignDialog({ open: true, accessory })} 
-                              title="Desassignar de PC"
-                              color="warning"
-                            >
-                              <LinkOffIcon />
-                            </IconButton>
-                          )}
-                          <IconButton size="small" onClick={() => handleEditAccessory(accessory)} title="Editar">
-                            <EditIcon />
-                          </IconButton>
-                          <IconButton size="small" onClick={() => setDeleteDialog({ open: true, accessory })} title="Eliminar">
-                            <DeleteIcon />
-                          </IconButton>
-                        </>
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      🏷️ {getTypeLabel(accessory.type)}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      📦 Quantitat: {accessory.quantity}
+                    </Typography>
+                    {accessory.vendor && (
+                      <Typography variant="body2" color="text.secondary">
+                        🏭 {accessory.vendor}
+                      </Typography>
+                    )}
+                    {accessory.purchaseDate && (
+                      <Typography variant="caption" color="text.secondary">
+                        📅 Compra: {formatDate(accessory.purchaseDate)}
+                      </Typography>
+                    )}
+                  </Stack>
+                </CardContent>
+                {canManage && (
+                  <>
+                    <Divider />
+                    <CardActions sx={{ justifyContent: 'flex-end', px: 2 }}>
+                      {accessory.pcId && (
+                        <IconButton 
+                          size="small" 
+                          onClick={() => setUnassignDialog({ open: true, accessory })} 
+                          title="Desassignar"
+                          color="warning"
+                        >
+                          <LinkOffIcon />
+                        </IconButton>
                       )}
+                      <IconButton size="small" onClick={() => handleEditAccessory(accessory)} title="Editar">
+                        <EditIcon />
+                      </IconButton>
+                      <IconButton size="small" onClick={() => setDeleteDialog({ open: true, accessory })} title="Eliminar">
+                        <DeleteIcon />
+                      </IconButton>
+                    </CardActions>
+                  </>
+                )}
+              </Card>
+            ))}
+
+          {!isLoading && paginatedAccessories.length === 0 && (
+            <Paper sx={{ p: 4, textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary">
+                No s'han trobat accessoris que coincideixin amb la cerca.
+              </Typography>
+            </Paper>
+          )}
+
+          {filteredAccessories.length > PAGE_SIZE && (
+            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Button 
+                  size="small" 
+                  disabled={page === 0}
+                  onClick={() => handleChangePage(null, page - 1)}
+                >
+                  Anterior
+                </Button>
+                <Typography variant="body2">
+                  {page + 1} / {Math.ceil(filteredAccessories.length / PAGE_SIZE)}
+                </Typography>
+                <Button 
+                  size="small" 
+                  disabled={page >= Math.ceil(filteredAccessories.length / PAGE_SIZE) - 1}
+                  onClick={() => handleChangePage(null, page + 1)}
+                >
+                  Següent
+                </Button>
+              </Stack>
+            </Box>
+          )}
+        </Stack>
+      ) : (
+        <Paper sx={{ width: '100%', overflow: 'hidden' }}>
+          <TableContainer>
+            <Table stickyHeader>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Nom</TableCell>
+                  <TableCell>Tipus</TableCell>
+                  <TableCell>Quantitat</TableCell>
+                  <TableCell>Estat</TableCell>
+                  <TableCell>Marca</TableCell>
+                  <TableCell>Data Compra</TableCell>
+                  <TableCell align="right">Accions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {isLoading &&
+                  Array.from({ length: PAGE_SIZE }).map((_, index) => (
+                    <TableRow key={index}>
+                      <TableCell><Skeleton /></TableCell>
+                      <TableCell><Skeleton /></TableCell>
+                      <TableCell><Skeleton /></TableCell>
+                      <TableCell><Skeleton /></TableCell>
+                      <TableCell><Skeleton /></TableCell>
+                      <TableCell><Skeleton /></TableCell>
+                      <TableCell><Skeleton /></TableCell>
+                    </TableRow>
+                  ))}
+
+                {!isLoading &&
+                  paginatedAccessories.map((accessory) => (
+                    <TableRow key={accessory.id} hover>
+                      <TableCell>{accessory.name}</TableCell>
+                      <TableCell>{getTypeLabel(accessory.type)}</TableCell>
+                      <TableCell>{accessory.quantity}</TableCell>
+                      <TableCell>
+                        <Chip 
+                          label={getStatusLabel(accessory.status)} 
+                          color={getStatusColor(accessory.status)} 
+                          size="small" 
+                          sx={{ fontWeight: 600 }} 
+                        />
+                      </TableCell>
+                      <TableCell>{accessory.vendor || '-'}</TableCell>
+                      <TableCell>{formatDate(accessory.purchaseDate)}</TableCell>
+                      <TableCell align="right">
+                        {canManage && (
+                          <>
+                            {accessory.pcId && (
+                              <IconButton 
+                                size="small" 
+                                onClick={() => setUnassignDialog({ open: true, accessory })} 
+                                title="Desassignar de PC"
+                                color="warning"
+                              >
+                                <LinkOffIcon />
+                              </IconButton>
+                            )}
+                            <IconButton size="small" onClick={() => handleEditAccessory(accessory)} title="Editar">
+                              <EditIcon />
+                            </IconButton>
+                            <IconButton size="small" onClick={() => setDeleteDialog({ open: true, accessory })} title="Eliminar">
+                              <DeleteIcon />
+                            </IconButton>
+                          </>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+
+                {!isLoading && paginatedAccessories.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} align="center">
+                      <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>
+                        No s'han trobat accessoris que coincideixin amb la cerca.
+                      </Typography>
                     </TableCell>
                   </TableRow>
-                ))}
-
-              {!isLoading && paginatedAccessories.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={7} align="center">
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>
-                      No s'han trobat accessoris que coincideixin amb la cerca.
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        <TablePagination
-          component="div"
-          count={filteredAccessories.length}
-          rowsPerPage={PAGE_SIZE}
-          rowsPerPageOptions={[PAGE_SIZE]}
-          page={page}
-          onPageChange={handleChangePage}
-          onRowsPerPageChange={() => undefined}
-        />
-      </Paper>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <TablePagination
+            component="div"
+            count={filteredAccessories.length}
+            rowsPerPage={PAGE_SIZE}
+            rowsPerPageOptions={[PAGE_SIZE]}
+            page={page}
+            onPageChange={handleChangePage}
+            onRowsPerPageChange={() => undefined}
+          />
+        </Paper>
+      )}
 
       <AccessoryFormDialog
         open={isFormOpen}

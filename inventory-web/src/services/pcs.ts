@@ -56,8 +56,44 @@ export const deletePC = async (pcId: string) => {
   await deleteDoc(doc(db, 'pcs', pcId));
 };
 
+export const checkDuplicatePC = async (identifier: string, saceNumber: string | null | undefined, excludeId?: string): Promise<{ isDuplicate: boolean; duplicateField: 'identifier' | 'saceNumber' | null; existingPc?: any }> => {
+  const pcsRef = collection(db, 'pcs');
+
+  // Verificar si existe un PC con el mismo identificador (tag)
+  const identifierQuery = query(pcsRef, where('tag', '==', identifier));
+  const identifierSnap = await getDocs(identifierQuery);
+
+  for (const doc of identifierSnap.docs) {
+    if (doc.id !== excludeId) {
+      return {
+        isDuplicate: true,
+        duplicateField: 'identifier',
+        existingPc: { id: doc.id, ...doc.data() }
+      };
+    }
+  }
+
+  // Verificar si existe un PC con el mismo SACE number (solo si se proporciona)
+  if (saceNumber && saceNumber.trim() !== '') {
+    const saceQuery = query(pcsRef, where('saceNumber', '==', saceNumber));
+    const saceSnap = await getDocs(saceQuery);
+
+    for (const doc of saceSnap.docs) {
+      if (doc.id !== excludeId) {
+        return {
+          isDuplicate: true,
+          duplicateField: 'saceNumber',
+          existingPc: { id: doc.id, ...doc.data() }
+        };
+      }
+    }
+  }
+
+  return { isDuplicate: false, duplicateField: null };
+};
+
 export const subscribePC = () => {
-  const unsub = () => {};
+  const unsub = () => { };
   // to implement: onSnapshot(doc(db, 'pcs', pcId), (snap)=> cb(...))
   return unsub;
 };
@@ -75,4 +111,65 @@ export const exportPCsToCsv = async () => {
   return snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
 };
 
-export default { listPCs, getPC, createPC, updatePC, deletePC, subscribePC, importPCsFromCsv, exportPCsToCsv };
+/**
+ * Genera el siguiente TAG automático en formato PC-XXXXX
+ * Busca el último TAG numérico más alto y retorna el siguiente
+ */
+export const getNextPcTag = async (): Promise<string> => {
+  try {
+    const pcsRef = collection(db, 'pcs');
+    const snapshot = await getDocs(pcsRef);
+
+    let maxNumber = 0;
+
+    // Buscar el número más alto en los TAGs existentes
+    snapshot.docs.forEach((doc) => {
+      const data = doc.data();
+      const tag = data.tag || '';
+
+      // Verificar si el TAG sigue el formato PC-XXXXX
+      const match = tag.match(/^PC-(\d+)$/i);
+      if (match) {
+        const number = parseInt(match[1], 10);
+        if (number > maxNumber) {
+          maxNumber = number;
+        }
+      }
+    });
+
+    // Generar el siguiente número con padding de 5 dígitos
+    const nextNumber = maxNumber + 1;
+    return `PC-${String(nextNumber).padStart(5, '0')}`;
+  } catch (error) {
+    console.error('Error generant el següent TAG:', error);
+    // En caso de error, retornar PC-00001 como fallback
+    return 'PC-00001';
+  }
+};
+
+export const updatePcExamMode = async (pcId: string, enabled: boolean, updatedBy: string) => {
+  await updateDoc(doc(db, 'pcs', pcId), {
+    examMode: enabled,
+    updatedAt: serverTimestamp(),
+    updatedBy,
+  } as any);
+};
+
+export const setExamModeForClassroom = async (classroomName: string, enabled: boolean, updatedBy: string) => {
+  const q = query(collection(db, 'pcs'), where('location', '==', classroomName));
+  const snapshot = await getDocs(q);
+
+  const batch = writeBatch(db);
+
+  snapshot.docs.forEach((doc) => {
+    batch.update(doc.ref, {
+      examMode: enabled,
+      updatedAt: serverTimestamp(),
+      updatedBy,
+    });
+  });
+
+  await batch.commit();
+};
+
+export default { listPCs, getPC, createPC, updatePC, deletePC, subscribePC, importPCsFromCsv, exportPCsToCsv, getNextPcTag, updatePcExamMode, setExamModeForClassroom };

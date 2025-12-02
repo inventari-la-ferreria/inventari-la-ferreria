@@ -7,6 +7,7 @@ import {
   CircularProgress,
   Alert,
   Chip,
+  useMediaQuery,
 } from '@mui/material';
 import {
   Computer as ComputerIcon,
@@ -16,6 +17,10 @@ import {
 } from '@mui/icons-material';
 import { getAssetsStats } from '../../../services/assets';
 import { getIncidentsStats } from '../../../services/assetIncidents';
+import { getComponents } from '../../../services/components';
+import { IncidentsPriorityChart } from '../../inventory/components/IncidentsPriorityChart';
+import { ComponentsChart } from '../../inventory/components/ComponentsChart';
+import type { Component } from '../../../shared/types';
 
 const DEVICE_TYPE_LABELS: Record<string, string> = {
   PC: 'PCs',
@@ -30,21 +35,39 @@ const DEVICE_TYPE_LABELS: Record<string, string> = {
 };
 
 export default function StatsPage() {
+  const isMobile = useMediaQuery('(max-width:480px)');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [assetStats, setAssetStats] = useState<any>(null);
   const [incidentStats, setIncidentStats] = useState<any>(null);
+  const [componentStats, setComponentStats] = useState<any[]>([]);
 
   const loadStats = async () => {
     try {
       setLoading(true);
       setError(null);
-      const [assets, incidents] = await Promise.all([
+      const [assets, incidents, components] = await Promise.all([
         getAssetsStats(),
         getIncidentsStats(),
+        getComponents(),
       ]);
       setAssetStats(assets);
       setIncidentStats(incidents);
+
+      // Processar estadístiques de components
+      const compMap = components.reduce((acc: Record<string, number>, curr: Component) => {
+        const type = curr.type || 'other';
+        acc[type] = (acc[type] || 0) + 1;
+        return acc;
+      }, {});
+
+      const compData = Object.entries(compMap).map(([name, value]) => ({
+        name,
+        value
+      })).sort((a, b) => b.value - a.value);
+
+      setComponentStats(compData);
+
     } catch (err) {
       console.error('Error carregant estadístiques:', err);
       setError('Error en carregar les estadístiques');
@@ -73,16 +96,23 @@ export default function StatsPage() {
     );
   }
 
+  const priorityData = incidentStats?.byPriority ? [
+    { name: 'Baixa', value: incidentStats.byPriority.LOW || 0, color: '#4caf50' },
+    { name: 'Mitjana', value: incidentStats.byPriority.MEDIUM || 0, color: '#ff9800' },
+    { name: 'Alta', value: incidentStats.byPriority.HIGH || 0, color: '#f44336' },
+    { name: 'Crítica', value: incidentStats.byPriority.URGENT || 0, color: '#b71c1c' },
+  ].filter(d => d.value > 0) : [];
+
   return (
-    <Box p={3}>
+    <Box sx={{ p: { xs: 2, md: 3 } }}>
       <Stack spacing={3}>
-        <Typography variant="h5">Estadístiques del Sistema</Typography>
+        <Typography variant={isMobile ? "h6" : "h5"}>Estadístiques del Sistema</Typography>
 
         {/* KPIs principals */}
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <Paper sx={{ p: 3, flex: 1 }}>
+        <Stack direction="column" spacing={2}>
+          <Paper sx={{ p: { xs: 2, md: 3 }, flex: 1 }}>
             <Stack direction="row" spacing={2} alignItems="center">
-              <ComputerIcon color="primary" sx={{ fontSize: 40 }} />
+              <ComputerIcon color="primary" sx={{ fontSize: isMobile ? 32 : 40 }} />
               <Box>
                 <Typography variant="h4">{assetStats?.total || 0}</Typography>
                 <Typography color="text.secondary">Total Dispositius</Typography>
@@ -90,9 +120,9 @@ export default function StatsPage() {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 3, flex: 1 }}>
+          <Paper sx={{ p: { xs: 2, md: 3 }, flex: 1 }}>
             <Stack direction="row" spacing={2} alignItems="center">
-              <CheckCircleIcon color="success" sx={{ fontSize: 40 }} />
+              <CheckCircleIcon color="success" sx={{ fontSize: isMobile ? 32 : 40 }} />
               <Box>
                 <Typography variant="h4">{assetStats?.byStatus?.OK || 0}</Typography>
                 <Typography color="text.secondary">Correctes</Typography>
@@ -100,9 +130,9 @@ export default function StatsPage() {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 3, flex: 1 }}>
+          <Paper sx={{ p: { xs: 2, md: 3 }, flex: 1 }}>
             <Stack direction="row" spacing={2} alignItems="center">
-              <WarningIcon color="error" sx={{ fontSize: 40 }} />
+              <WarningIcon color="error" sx={{ fontSize: isMobile ? 32 : 40 }} />
               <Box>
                 <Typography variant="h4">{assetStats?.byStatus?.ISSUE || 0}</Typography>
                 <Typography color="text.secondary">Amb Problemes</Typography>
@@ -110,15 +140,44 @@ export default function StatsPage() {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 3, flex: 1 }}>
+          <Paper sx={{ p: { xs: 2, md: 3 }, flex: 1 }}>
             <Stack direction="row" spacing={2} alignItems="center">
-              <BuildIcon color="warning" sx={{ fontSize: 40 }} />
+              <BuildIcon color="warning" sx={{ fontSize: isMobile ? 32 : 40 }} />
               <Box>
                 <Typography variant="h4">{assetStats?.byStatus?.MAINTENANCE || 0}</Typography>
                 <Typography color="text.secondary">Manteniment</Typography>
               </Box>
             </Stack>
           </Paper>
+        </Stack>
+
+        {/* Gràfics de Prioritat i Components */}
+        <Stack direction="column" spacing={3}>
+          <Box flex={1}>
+            <Paper sx={{ p: { xs: 2, md: 3 }, height: '100%' }}>
+              <Typography variant={isMobile ? "subtitle1" : "h6"} gutterBottom>Incidències per Prioritat</Typography>
+              {priorityData.length > 0 ? (
+                <IncidentsPriorityChart data={priorityData} />
+              ) : (
+                <Box display="flex" justifyContent="center" alignItems="center" height={280}>
+                  <Typography color="text.secondary">No hi ha dades d'incidències</Typography>
+                </Box>
+              )}
+            </Paper>
+          </Box>
+
+          <Box flex={1}>
+            <Paper sx={{ p: { xs: 2, md: 3 }, height: '100%' }}>
+              <Typography variant={isMobile ? "subtitle1" : "h6"} gutterBottom>Components per Tipus</Typography>
+              {componentStats.length > 0 ? (
+                <ComponentsChart data={componentStats} />
+              ) : (
+                <Box display="flex" justifyContent="center" alignItems="center" height={280}>
+                  <Typography color="text.secondary">No hi ha dades de components</Typography>
+                </Box>
+              )}
+            </Paper>
+          </Box>
         </Stack>
 
         {/* Dispositius per tipus */}
@@ -142,10 +201,10 @@ export default function StatsPage() {
           </Stack>
         </Paper>
 
-        {/* Incidències */}
+        {/* Incidències Detall */}
         <Paper sx={{ p: 3 }}>
           <Typography variant="h6" gutterBottom>
-            Estadístiques d'Incidències
+            Estadístiques d'Incidències (Detall)
           </Typography>
           <Stack spacing={2} mt={2}>
             <Stack direction="row" justifyContent="space-between" alignItems="center">

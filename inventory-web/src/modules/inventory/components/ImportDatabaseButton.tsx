@@ -59,12 +59,15 @@ export const ImportDatabaseButton = () => {
         onClick={handleClick} 
         startIcon={<Upload />} 
         disabled={isImporting}
+        fullWidth
         sx={{
-          borderRadius: 5,
-          px: 3,
-          py: 1.5,
+          borderRadius: 12,
+          px: 2.5,
+          py: 1.2,
           textTransform: 'none',
-          fontWeight: 500,
+          fontWeight: 600,
+          width: '100%',
+          height: 48,
         }}
       >
         {isImporting ? <><CircularProgress size={18} sx={{ mr: 1 }} /> Importando...</> : 'Importar Base de Datos'}

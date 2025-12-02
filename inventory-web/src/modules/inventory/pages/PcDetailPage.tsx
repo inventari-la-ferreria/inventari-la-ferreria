@@ -7,6 +7,7 @@ import {
   WarningAmber,
   Delete as DeleteIcon,
   LinkOff as LinkOffIcon,
+  ArrowBack as ArrowBackIcon,
 } from '@mui/icons-material';
 import {
   Alert,
@@ -20,16 +21,20 @@ import {
   DialogContentText,
   DialogTitle,
   Divider,
+  IconButton,
   Paper,
   Skeleton,
   Stack,
   Tab,
   Tabs,
   Typography,
+  useMediaQuery,
+  FormControlLabel,
+  Switch,
 } from '@mui/material';
 import type { ChipProps } from '@mui/material';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Timestamp, collection, doc, getDoc, getDocs, deleteDoc } from 'firebase/firestore';
+import { Timestamp, collection, doc, getDoc, getDocs, deleteDoc, updateDoc, query, where } from 'firebase/firestore';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db } from '../../../app/firebase';
 import { useAuth } from '../../auth/useAuth';
@@ -43,6 +48,7 @@ import { AssignAccessoryDialog } from '../components/AssignAccessoryDialog';
 import type { Pc, Upgrade } from '../../../shared/types';
 import { getAccessoriesByPc, unassignAccessory } from '../../../services/accessories';
 import { generatePcReport } from '../../../services/pcReport';
+import { updatePcExamMode } from '../../../services/pcs';
 
 type FirestorePc = Omit<Pc, 'createdAt' | 'updatedAt'> & {
   createdAt?: Timestamp | Date | null;
@@ -105,7 +111,8 @@ const PcDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const canManage = user?.role === 'teacher' || user?.role === 'admin' || user?.role === 'intern';
+  const isMobile = useMediaQuery('(max-width:480px)');
+  const canManage = user?.role === 'admin' || user?.role === 'operator';
   const isAdmin = user?.role === 'admin';
 
   const [tabIndex, setTabIndex] = useState(0);
@@ -122,6 +129,28 @@ const PcDetailPage: React.FC = () => {
   const deleteMutation = useMutation({
     mutationFn: async () => {
       if (!id) throw new Error('No ID provided');
+
+      // Remover de aula si tiene ubicación
+      if (pc?.location) {
+        try {
+          const classroomsRef = collection(db, 'classrooms');
+          const q = query(classroomsRef, where('name', '==', pc.location));
+          const snapshot = await getDocs(q);
+
+          for (const classroomDoc of snapshot.docs) {
+            const assignedPCs = classroomDoc.data().assignedPCs || [];
+            if (assignedPCs.includes(id)) {
+              await updateDoc(doc(db, 'classrooms', classroomDoc.id), {
+                assignedPCs: assignedPCs.filter((pcId: string) => pcId !== id),
+                updatedAt: Timestamp.now(),
+              });
+            }
+          }
+        } catch (error) {
+          console.error('Error eliminant PC de l\'aula:', error);
+        }
+      }
+
       await deleteDoc(doc(db, 'pcs', id));
     },
     onSuccess: async () => {
@@ -141,6 +170,7 @@ const PcDetailPage: React.FC = () => {
         console.warn('No s\'ha pogut registrar l\'esborrat a l\'historial:', e);
       }
       queryClient.invalidateQueries({ queryKey: ['pcs'] });
+      queryClient.invalidateQueries({ queryKey: ['classrooms'] });
       navigate('/pcs');
     },
   });
@@ -182,6 +212,20 @@ const PcDetailPage: React.FC = () => {
       setNotification({ type: 'error', message: error?.message || "Error en desassignar l'accessori" });
     } finally {
       setIsUnassigning(false);
+    }
+  }
+
+
+  const handleExamModeToggle = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!pc || !user) return;
+    const newMode = event.target.checked;
+    try {
+      await updatePcExamMode(pc.id, newMode, user.uid);
+      setNotification({ type: 'success', message: `Modo Examen ${newMode ? 'activado' : 'desactivado'}` });
+      queryClient.invalidateQueries({ queryKey: ['pc', id] });
+    } catch (error) {
+      console.error('Error updating exam mode:', error);
+      setNotification({ type: 'error', message: 'Error al actualizar el Modo Examen' });
     }
   };
 
@@ -236,40 +280,91 @@ const PcDetailPage: React.FC = () => {
 
   return (
     <Stack spacing={3}>
-      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 3, alignItems: { md: 'center' } }}>
+      {/* Botón retroceso móvil */}
+      {isMobile && (
+        <Box>
+          <IconButton
+            onClick={() => navigate('/pcs')}
+            sx={{
+              mb: 1,
+              bgcolor: 'action.hover',
+              '&:hover': { bgcolor: 'action.selected' }
+            }}
+          >
+            <ArrowBackIcon />
+          </IconButton>
+        </Box>
+      )}
+
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: { xs: 2, md: 3 }, alignItems: { md: 'center' } }}>
         <Box sx={{ flexGrow: 1 }}>
-          <Typography variant="h4" gutterBottom>
+          <Typography variant="h4" gutterBottom sx={{ fontSize: { xs: '1.5rem', md: '2.125rem' } }}>
             Equip {pc.tag}
           </Typography>
-          <Stack direction="row" spacing={2} alignItems="center" sx={{ flexWrap: 'wrap' }}>
-            <Chip label={getPcStatusLabel(pc.status)} color={statusColor(pc.status)} />
-            <Typography variant="body2" color="text.secondary">
-              Ubicació: <strong>{pc.location}</strong>
+          <Stack direction="row" spacing={2} alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
+            <Chip label={getPcStatusLabel(pc.status)} color={statusColor(pc.status)} size={isMobile ? "small" : "medium"} />
+            <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.875rem', md: '1rem' }, display: 'flex', alignItems: 'center', gap: 1 }}>
+              <span>📍 <strong>{pc.location}</strong></span>
+              {pc.updateStatus?.message && (
+                <>
+                  <span>•</span>
+                  <span>🤖 <strong>{pc.updateStatus.message}</strong></span>
+                </>
+              )}
             </Typography>
+            {canManage && (
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={pc.examMode || false}
+                    onChange={handleExamModeToggle}
+                    color="error"
+                    size={isMobile ? "small" : "medium"}
+                  />
+                }
+                label={
+                  <Typography variant="body2" sx={{ fontWeight: 'bold', color: pc.examMode ? 'error.main' : 'text.secondary' }}>
+                    Modo Examen
+                  </Typography>
+                }
+                sx={{ ml: 2 }}
+              />
+            )}
           </Stack>
         </Box>
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" startIcon={<QrIcon />} onClick={() => setIsQrOpen(true)}>
-            Veure QR
+        <Stack direction={isMobile ? "column" : "row"} spacing={1} sx={{ width: { xs: '100%', md: 'auto' } }}>
+          <Button
+            variant="outlined"
+            startIcon={<QrIcon />}
+            onClick={() => setIsQrOpen(true)}
+            size={isMobile ? "small" : "medium"}
+            fullWidth={isMobile}
+          >
+            {isMobile ? 'QR' : 'Veure QR'}
           </Button>
-          {(user?.role === 'admin' || user?.role === 'teacher') && (
+          {(user?.role === 'admin' || user?.role === 'operator') && (
             <Button
               variant="outlined"
               startIcon={<DownloadIcon />}
               onClick={() => generatePcReport(pc)}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
             >
-              Descarregar informe PC
+              {isMobile ? 'Informe' : 'Descarregar informe'}
             </Button>
           )}
           {canManage && (
-            <>
-              <Button variant="contained" startIcon={<EditIcon />} onClick={() => setIsEditOpen(true)}>
-                Editar equip
-              </Button>
-              {/* Botón de reportar incidència eliminado: creación se gestiona en el panel de incidències */}
-            </>
+            <Button
+              variant="contained"
+              startIcon={<EditIcon />}
+              onClick={() => setIsEditOpen(true)}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
+            >
+              Editar
+            </Button>
           )}
-          {isAdmin && (
+          {isAdmin && !isMobile && (
             <Button variant="outlined" color="error" startIcon={<DeleteIcon />} onClick={() => setIsDeleteDialogOpen(true)}>
               Eliminar
             </Button>
@@ -277,8 +372,8 @@ const PcDetailPage: React.FC = () => {
         </Stack>
       </Box>
 
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h6" gutterBottom>
+      <Paper sx={{ p: { xs: 2, md: 3 } }}>
+        <Typography variant="h6" gutterBottom sx={{ fontSize: { xs: '1.125rem', md: '1.25rem' } }}>
           Especificacions tècniques
         </Typography>
         <Box
@@ -289,7 +384,7 @@ const PcDetailPage: React.FC = () => {
               sm: 'repeat(2, 1fr)',
               md: 'repeat(2, 1fr)',
             },
-            gap: 2,
+            gap: { xs: 1.5, md: 2 },
             mt: 2,
           }}
         >
@@ -345,7 +440,21 @@ const PcDetailPage: React.FC = () => {
       </Paper>
 
       <Paper sx={{ width: '100%' }}>
-        <Tabs value={tabIndex} onChange={(_e, value) => setTabIndex(value)} textColor="primary" indicatorColor="primary" variant="scrollable">
+        <Tabs
+          value={tabIndex}
+          onChange={(_e, value) => setTabIndex(value)}
+          textColor="primary"
+          indicatorColor="primary"
+          variant="scrollable"
+          scrollButtons="auto"
+          sx={{
+            '& .MuiTab-root': {
+              fontSize: { xs: '0.875rem', md: '1rem' },
+              minWidth: { xs: 80, md: 120 },
+              py: { xs: 1.5, md: 2 }
+            }
+          }}
+        >
           <Tab label="Accessoris" />
           <Tab label="Actualitzacions" />
           <Tab label="Historial" />
@@ -426,7 +535,7 @@ const PcDetailPage: React.FC = () => {
           )}
 
           {tabIndex === 3 && (
-            (user?.role === 'admin' || user?.role === 'teacher') ? (
+            (user?.role === 'admin' || user?.role === 'operator') ? (
               <PcIncidentsPanel pcId={pc.id} />
             ) : (
               <Alert severity="info">
@@ -507,10 +616,10 @@ const PcDetailPage: React.FC = () => {
             <Button onClick={() => setUnassignDialog({ open: false, accessory: null })} disabled={isUnassigning}>
               Cancel·lar
             </Button>
-            <Button 
-              color="warning" 
+            <Button
+              color="warning"
               variant="contained"
-              onClick={() => handleUnassignAccessory(unassignDialog.accessory!)} 
+              onClick={() => handleUnassignAccessory(unassignDialog.accessory!)}
               disabled={isUnassigning}
             >
               {isUnassigning ? 'Desassignant...' : 'Desassignar'}
@@ -520,9 +629,9 @@ const PcDetailPage: React.FC = () => {
       )}
 
       {/* Notificació */}
-      <Snackbar 
-        open={!!notification} 
-        autoHideDuration={4000} 
+      <Snackbar
+        open={!!notification}
+        autoHideDuration={4000}
         onClose={() => setNotification(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       >
@@ -532,6 +641,8 @@ const PcDetailPage: React.FC = () => {
       </Snackbar>
     </Stack>
   );
+
+
 };
 
 export default PcDetailPage;

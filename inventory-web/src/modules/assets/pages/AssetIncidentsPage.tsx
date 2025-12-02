@@ -20,6 +20,11 @@ import {
   DialogContent,
   DialogActions,
   MenuItem,
+  useMediaQuery,
+  Card,
+  CardContent,
+  CardActions,
+  Divider,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -28,7 +33,7 @@ import {
   CheckCircle as CheckCircleIcon,
 } from '@mui/icons-material';
 import type { AssetIncident, AssetIncidentState, AssetIncidentPriority } from '../../../shared/types';
-import { listAssetIncidents, createAssetIncident, assignIncident, resolveIncident } from '../../../services/assetIncidents';
+import { listAssetIncidents, createAssetIncident, assignIncident, resolveIncident, deleteAllAssetIncidents } from '../../../services/assetIncidents';
 import { getAsset } from '../../../services/assets';
 import { getCurrentUserProfile } from '../../../services/users';
 import { useAuth } from '../../auth/useAuth';
@@ -65,6 +70,7 @@ const PRIORITY_COLORS: Record<AssetIncidentPriority, 'default' | 'primary' | 'wa
 export default function AssetIncidentsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const isMobile = useMediaQuery('(max-width:480px)');
 
   const [incidents, setIncidents] = useState<AssetIncident[]>([]);
   const [loading, setLoading] = useState(false);
@@ -77,12 +83,15 @@ export default function AssetIncidentsPage() {
   const [selectedIncident, setSelectedIncident] = useState<AssetIncident | null>(null);
   const [assetNames, setAssetNames] = useState<Record<string, string>>({});
   const [userNames, setUserNames] = useState<Record<string, string>>({});
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  const isTechnician = user?.role === 'admin' || user?.role === 'teacher';
+  const isTechnician = user?.role === 'admin' || user?.role === 'operator';
+  const isDevelopment = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
   // Redirigir si no tiene permisos (DESPUÉS de todos los hooks)
   useEffect(() => {
-    if (user && (user.role === 'student' || user.role === 'intern')) {
+    if (user && user.role === 'consultant') {
       navigate('/');
     }
   }, [user, navigate]);
@@ -154,7 +163,7 @@ export default function AssetIncidentsPage() {
   }, [loadIncidents]);
 
   // Bloquear renderizado si no tiene permisos (DESPUÉS de todos los hooks)
-  if (!user || user.role === 'student' || user.role === 'intern') {
+  if (!user || user.role === 'consultant') {
     return null;
   }
 
@@ -196,19 +205,48 @@ export default function AssetIncidentsPage() {
     }
   };
 
+  const handleDeleteAll = async () => {
+    if (!user) return;
+    try {
+      setDeleting(true);
+      await deleteAllAssetIncidents();
+      setDeleteDialogOpen(false);
+      await loadIncidents();
+    } catch (error) {
+      console.error('Error eliminant incidències:', error);
+      alert('Error en eliminar totes les incidències');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
-    <Box p={3}>
+    <Box p={{ xs: 2, md: 3 }}>
       <Stack spacing={3}>
         {/* Header */}
-        <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Typography variant="h5">Incidències de Dispositius</Typography>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => setCreateDialogOpen(true)}
-          >
-            Nova Incidència
-          </Button>
+        <Stack direction={isMobile ? "column" : "row"} spacing={2} justifyContent="space-between" alignItems={isMobile ? "stretch" : "center"}>
+          <Typography variant={isMobile ? "h6" : "h5"}>Incidències de Dispositius</Typography>
+          <Stack direction="row" spacing={1}>
+            {isDevelopment && user?.role === 'admin' && (
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={() => setDeleteDialogOpen(true)}
+                size={isMobile ? "small" : "medium"}
+              >
+                🗑️ Esborrar Totes
+              </Button>
+            )}
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => setCreateDialogOpen(true)}
+              fullWidth={isMobile}
+              size={isMobile ? "small" : "medium"}
+            >
+              Nova Incidència
+            </Button>
+          </Stack>
         </Stack>
 
         {/* Filtres */}
@@ -255,18 +293,100 @@ export default function AssetIncidentsPage() {
         </Paper>
 
         {/* Llista d'incidències */}
-        <TableContainer component={Paper}>
-          {loading ? (
-            <Box display="flex" justifyContent="center" p={4}>
-              <CircularProgress />
-            </Box>
-          ) : incidents.length === 0 ? (
-            <Box p={4} textAlign="center">
-              <Typography color="text.secondary">
-                No s'han trobat incidències
-              </Typography>
-            </Box>
-          ) : (
+        {loading ? (
+          <Box display="flex" justifyContent="center" p={4}>
+            <CircularProgress />
+          </Box>
+        ) : incidents.length === 0 ? (
+          <Paper sx={{ p: 4, textAlign: 'center' }}>
+            <Typography color="text.secondary">
+              No s'han trobat incidències
+            </Typography>
+          </Paper>
+        ) : isMobile ? (
+          <Stack spacing={2}>
+            {incidents.map((incident) => (
+              <Card key={incident.id}>
+                <CardContent>
+                  <Stack spacing={1.5}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
+                        {incident.title}
+                      </Typography>
+                      <Chip
+                        label={STATE_LABELS[incident.state]}
+                        color={STATE_COLORS[incident.state]}
+                        size="small"
+                      />
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      {incident.description.substring(0, 100)}
+                      {incident.description.length > 100 ? '...' : ''}
+                    </Typography>
+                    <Stack direction="row" spacing={1} flexWrap="wrap">
+                      <Chip
+                        label={PRIORITY_LABELS[incident.priority]}
+                        color={PRIORITY_COLORS[incident.priority]}
+                        size="small"
+                      />
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      💻 {assetNames[incident.assetId] || incident.assetId}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      👤 {userNames[incident.reportedBy] || incident.reportedBy}
+                    </Typography>
+                    {incident.assignedTo && (
+                      <Typography variant="caption" color="text.secondary">
+                        🛠️ {userNames[incident.assignedTo] || incident.assignedTo}
+                      </Typography>
+                    )}
+                  </Stack>
+                </CardContent>
+                <Divider />
+                <CardActions sx={{ justifyContent: 'flex-end', px: 2 }}>
+                  <IconButton 
+                    size="small" 
+                    title="Veure"
+                    onClick={() => {
+                      setSelectedIncident(incident);
+                      setDetailsDialogOpen(true);
+                    }}
+                  >
+                    <VisibilityIcon fontSize="small" />
+                  </IconButton>
+                  {isTechnician && incident.state === 'OPEN' && (
+                    <IconButton
+                      size="small"
+                      color="primary"
+                      title="Assignar"
+                      onClick={() => {
+                        setSelectedIncident(incident);
+                        setAssignDialogOpen(true);
+                      }}
+                    >
+                      <AssignmentIcon fontSize="small" />
+                    </IconButton>
+                  )}
+                  {isTechnician && incident.state === 'IN_PROGRESS' && (
+                    <IconButton
+                      size="small"
+                      color="success"
+                      title="Resoldre"
+                      onClick={() => {
+                        setSelectedIncident(incident);
+                        setResolveDialogOpen(true);
+                      }}
+                    >
+                      <CheckCircleIcon fontSize="small" />
+                    </IconButton>
+                  )}
+                </CardActions>
+              </Card>
+            ))}
+          </Stack>
+        ) : (
+          <TableContainer component={Paper}>
             <Table>
               <TableHead>
                 <TableRow>
@@ -352,8 +472,8 @@ export default function AssetIncidentsPage() {
                 ))}
               </TableBody>
             </Table>
-          )}
-        </TableContainer>
+          </TableContainer>
+        )}
       </Stack>
 
       {/* Diàleg crear incidència */}
@@ -365,6 +485,35 @@ export default function AssetIncidentsPage() {
           loadIncidents();
         }}
       />
+
+      {/* Diàleg confirmar eliminació de totes les incidències */}
+      <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>
+        <DialogTitle>⚠️ Confirmar Eliminació</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Estàs segur que vols eliminar <strong>TOTES</strong> les incidències de dispositius?
+          </Typography>
+          <Typography color="error" sx={{ mt: 2, fontWeight: 'bold' }}>
+            Aquesta acció no es pot desfer!
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            Total d'incidències: {incidents.length}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteDialogOpen(false)} disabled={deleting}>
+            Cancel·lar
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleDeleteAll}
+            disabled={deleting}
+          >
+            {deleting ? 'Eliminant...' : 'Sí, Eliminar Tot'}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Diàleg assignar */}
       <Dialog open={assignDialogOpen} onClose={() => setAssignDialogOpen(false)}>

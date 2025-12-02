@@ -26,7 +26,7 @@ import { useAuth } from '../../auth/useAuth';
 import type { Incident, IncidentPriority, IncidentCategory, IncidentType } from '../../../shared/types';
 import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '../../../app/firebase';
-import { createIncident, resolveIncident, addIncidentAttachment, updateIncident, addIncidentComment, toggleMeToo } from '../../../services/incidents';
+import { createIncident, resolveIncident, updateIncident, addIncidentComment, toggleMeToo } from '../../../services/incidents';
 import { IncidentComments } from './IncidentComments';
 import { IncidentActions } from './IncidentActions';
 import { IncidentHistory } from './IncidentHistory';
@@ -187,7 +187,7 @@ const IncidentsList = ({ pcId }: IncidentsListProps) => {
     file?: File
   ) => {
     try {
-      const newIncident = await createIncident({
+      await createIncident({
         pcId,
         title,
         description,
@@ -201,15 +201,7 @@ const IncidentsList = ({ pcId }: IncidentsListProps) => {
         reportedByName: user?.displayName,
         reportedByEmail: user?.email,
         attachments: []
-      });
-
-      if (file) {
-        try {
-          await addIncidentAttachment(newIncident.id, file, pcId);
-        } catch (uploadError) {
-          console.error('Error al Pujar archivo:', uploadError);
-        }
-      }
+      }, file);
     } catch (error) {
       console.error('Error al crear la incidencia:', error);
       throw error;

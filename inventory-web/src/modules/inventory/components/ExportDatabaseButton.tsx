@@ -20,21 +20,20 @@ export const ExportDatabaseButton = () => {
 
   return (
     <Button
-      variant="contained"
+      variant="outlined"
       color="primary"
       onClick={handleExport}
       disabled={isExporting}
       startIcon={<Download />}
+      fullWidth
       sx={{
-        borderRadius: 5,
-        px: 3,
-        py: 1.5,
+        borderRadius: 12,
+        px: 2.5,
+        py: 1.2,
         textTransform: 'none',
-        fontWeight: 500,
-        boxShadow: '0 1px 2px rgba(0,0,0,0.3)',
-        '&:hover': {
-          boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-        },
+        fontWeight: 600,
+        width: '100%',
+        height: 48,
       }}
     >
       {isExporting ? 'Exportando...' : 'Exportar Base de Datos'}

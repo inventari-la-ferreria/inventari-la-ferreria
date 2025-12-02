@@ -1,9 +1,11 @@
-import { ManageAccounts } from '@mui/icons-material';
-import { Box, Button, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, Snackbar, Alert } from '@mui/material';
+import { ManageAccounts, PersonAdd, CloudUpload, Visibility, Description, Build, DeleteForever, Celebration } from '@mui/icons-material';
+import { Box, Button, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, Snackbar, Alert, useMediaQuery, Card, CardContent, CardActions, Divider } from '@mui/material';
 import { ExportDatabaseButton } from '../components/ExportDatabaseButton';
 import { ImportDatabaseButton } from '../components/ImportDatabaseButton';
 import { InviteUserDialog } from '../../auth/InviteUserDialog';
 import { ReportPdfDialog } from '../components/ReportPdfDialog';
+import { BulkUserUploadDialog } from '../../auth/components/BulkUserUploadDialog';
+import { SMTPTestDialog } from '../../admin/components/SMTPTestDialog';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { collection, getDocs, getDoc, updateDoc, doc, query, orderBy, limit, deleteDoc, where, getFirestore } from 'firebase/firestore';
 import { db } from '../../../app/firebase';
@@ -11,14 +13,15 @@ import { useMemo, useState } from 'react';
 import type { User, Action } from '../../../shared/types';
 import { logAction } from '../../../services/logs';
 import { useAuth } from '../../auth/useAuth';
+import { resetWhatsNew } from '../../../shared/whatsNew';
+import { sendMail } from '../../../lib/sendMail';
 
 type ActionLog = Action;
 
 const roleNames: Record<string, string> = {
   admin: 'Administrador',
-  teacher: 'Professor',
-  intern: 'Becari',
-  student: 'Estudiant',
+  operator: 'Operador',
+  consultant: 'Consultant',
 };
 
 export const AdminPage = () => {
@@ -31,17 +34,17 @@ export const AdminPage = () => {
   const [revokePayload, setRevokePayload] = useState<{ uid: string; name: string } | null>(null);
   const [reportPdfOpen, setReportPdfOpen] = useState(false);
   const [invitedDialogOpen, setInvitedDialogOpen] = useState(false);
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [clearDbDialogOpen, setClearDbDialogOpen] = useState(false);
+  const [smtpTestOpen, setSMTPTestOpen] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const { user } = useAuth();
+  const isMobile = useMediaQuery('(max-width:480px)');
 
 
   const availableRoles = useMemo(() => {
     if (user?.role === 'admin') {
-      return ['admin', 'teacher', 'intern', 'student'];
-    }
-    if (user?.role === 'teacher') {
-      return ['intern', 'student'];
+      return ['admin', 'operator', 'consultant'];
     }
     return [];
   }, [user]);
@@ -106,18 +109,100 @@ export const AdminPage = () => {
         await logAction(
           { uid: user.uid, email: user.email, displayName: user.displayName, role: user.role },
           'USER_REVOKE',
-          `Elimin� la invitaci�n del email ${email ?? id}`
+          `Eliminó la invitación del email ${email ?? id}`
         );
       }
     },
     onSuccess: () => {
       invitedQuery.refetch();
       actionsQuery.refetch();
-      setNotification({ type: 'success', message: 'Invitaci�n eliminada' });
+      setNotification({ type: 'success', message: 'Invitación eliminada' });
     },
     onError: (err) => {
-      console.error('Error eliminando invitaci�n:', err);
-      setNotification({ type: 'error', message: 'Error eliminando invitaci�n' });
+      console.error('Error eliminando invitación:', err);
+      setNotification({ type: 'error', message: 'Error eliminando invitación' });
+    },
+  });
+
+  const reminderMutation = useMutation({
+    mutationFn: async (invites: any[]) => {
+      if (!user) throw new Error('Has de iniciar sessió');
+
+      const uniqueInvites = new Map<string, any>();
+      invites
+        .filter((inv) => inv && !inv.consumed && !inv.linked_uid && inv.email)
+        .forEach((inv) => {
+          const email = String(inv.email).toLowerCase();
+          if (!uniqueInvites.has(email)) {
+            uniqueInvites.set(email, inv);
+          }
+        });
+
+      const targets = Array.from(uniqueInvites.values());
+      if (!targets.length) {
+        throw new Error('No hi ha invitacions pendents per recordar');
+      }
+
+      const loginUrl = import.meta.env.VITE_APP_URL ?? 'https://laferreria-inventari.web.app';
+      const subject = '🔔 Recordatori: tens una invitació pendent a l’Inventari INS La Ferreria';
+
+      for (const inv of targets) {
+        const createdStr = inv.createdAt
+          ? new Date(inv.createdAt.seconds ? inv.createdAt.seconds * 1000 : inv.createdAt).toLocaleString('ca-ES')
+          : '';
+
+        const html = `
+          <html>
+            <body style="font-family: 'Segoe UI', Arial, sans-serif; background:#f5f5f5; padding:24px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#fff;border-radius:10px;overflow:hidden;border:1px solid #e6e6e6;">
+                <tr>
+                  <td style="background:linear-gradient(135deg,#673ab7,#512da8);color:#fff;padding:24px 20px;">
+                    <h2 style="margin:0;font-size:22px;">Recordatori d’invitació</h2>
+                    <p style="margin:6px 0 0 0;font-size:14px;opacity:0.9;">Sistema d'Inventari · INS La Ferreria</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:24px 20px;color:#333;">
+                    <p style="margin:0 0 12px 0;">Hola,</p>
+                    <p style="margin:0 0 16px 0;">Tens una invitació pendent per accedir al sistema d'inventari.</p>
+                    <div style="background:#f7f7fb;border:1px solid #e5e5f5;border-radius:8px;padding:14px 16px;margin:10px 0;">
+                      <p style="margin:0 0 6px 0;"><strong>Correu:</strong> ${inv.email}</p>
+                      <p style="margin:0 0 6px 0;"><strong>Rol:</strong> ${roleNames[inv.role] ?? inv.role ?? 'Usuari'}</p>
+                      ${createdStr ? `<p style="margin:0;"><strong>Creat:</strong> ${createdStr}</p>` : ''}
+                    </div>
+                    <p style="margin:0 0 14px 0;font-size:14px;color:#555;">Per entrar, prem el botó i inicia sessió amb el teu correu @inslaferreria.cat.</p>
+                    <div style="text-align:center;margin:18px 0;">
+                      <a href="${loginUrl}" style="display:inline-block;padding:12px 22px;background:#673ab7;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">Accedir ara</a>
+                    </div>
+                    <p style="margin:0;font-size:12px;color:#777;">Si no reconeixes aquesta invitació, pots ignorar aquest correu.</p>
+                  </td>
+                </tr>
+              </table>
+            </body>
+          </html>
+        `;
+
+        await sendMail({
+          to: String(inv.email).toLowerCase(),
+          subject,
+          html,
+        });
+      }
+
+      await logAction(
+        { uid: user.uid, email: user.email, displayName: user.displayName, role: user.role },
+        'USER_INVITE_REMINDER',
+        `Enviat recordatori a ${targets.length} invitacions pendents`
+      );
+
+      return targets.length;
+    },
+    onSuccess: (count: number) => {
+      setNotification({ type: 'success', message: `Recordatori enviat a ${count} invitacions` });
+    },
+    onError: (err: any) => {
+      console.error('Error enviant recordatoris:', err);
+      setNotification({ type: 'error', message: err?.message || 'Error enviant recordatoris' });
     },
   });
 
@@ -149,14 +234,14 @@ export const AdminPage = () => {
     onError: (error) => {
       console.error('Error en actualitzar el rol:', error);
       if (error instanceof Error) {
-        setNotification({ 
-          type: 'error', 
-          message: `Error en actualitzar el rol: ${error.message}` 
+        setNotification({
+          type: 'error',
+          message: `Error en actualitzar el rol: ${error.message}`
         });
       } else {
-        setNotification({ 
-          type: 'error', 
-          message: 'Error en actualitzar el rol (revisa permisos)' 
+        setNotification({
+          type: 'error',
+          message: 'Error en actualitzar el rol (revisa permisos)'
         });
       }
     },
@@ -308,120 +393,266 @@ export const AdminPage = () => {
   const users = usersQuery.data ?? [];
   const actions = actionsQuery.data ?? [];
 
+  const actionBtnSX = {
+    borderRadius: 3,
+    px: 2.5,
+    py: 1.2,
+    textTransform: 'none',
+    fontWeight: 600,
+    width: '100%',
+    height: 48,
+  } as const;
+
+  const handleSendReminders = () => {
+    const invites = (invitedQuery.data ?? []).filter((inv: any) => !inv.consumed && !inv.linked_uid);
+    if (!invites.length) {
+      setNotification({ type: 'error', message: 'No hi ha invitacions pendents' });
+      return;
+    }
+    reminderMutation.mutate(invites);
+  };
+
   return (
-    <Stack spacing={3}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Stack spacing={3} sx={{ p: { xs: 2, md: 3 } }}>
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, gap: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <ManageAccounts color="primary" />
           <Box>
-            <Typography variant="h4">Administraci�</Typography>
+            <Typography variant={isMobile ? "h5" : "h4"}>Administraci�</Typography>
             <Typography variant="body2" color="text.secondary">
               Controla rols d'usuari i par�metres globals del sistema.
             </Typography>
           </Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: 2 }}>
-          <Button variant="contained" onClick={() => setInviteDialogOpen(true)}>
-            Convidar usuari
-          </Button>
-          <Button variant="outlined" onClick={() => setInvitedDialogOpen(true)}>
-            Veure invitacions
-          </Button>
-          <Button variant="outlined" onClick={() => setReportPdfOpen(true)}>
+        <Box
+          sx={{
+            width: '100%',
+            display: 'grid',
+            gap: { xs: 1.5, sm: 2 },
+            rowGap: { xs: 2, sm: 2.5 },
+            gridTemplateColumns: {
+              xs: '1fr',
+              sm: 'repeat(2, minmax(240px, 1fr))',
+              md: 'repeat(3, minmax(240px, 1fr))',
+              lg: 'repeat(4, minmax(240px, 1fr))',
+            },
+            alignItems: 'stretch',
+          }}
+        >
+          {user?.role === 'admin' && (
+            <>
+              <Button 
+                variant="outlined"
+                onClick={() => setInviteDialogOpen(true)}
+                startIcon={<PersonAdd />}
+                sx={actionBtnSX}
+              >
+                Convidar usuari
+              </Button>
+              <Button 
+                variant="outlined"
+                onClick={() => setBulkUploadOpen(true)}
+                startIcon={<CloudUpload />}
+                sx={actionBtnSX}
+              >
+                Importar CSV
+              </Button>
+              <Button 
+                variant="outlined"
+                onClick={() => setInvitedDialogOpen(true)}
+                startIcon={<Visibility />}
+                sx={actionBtnSX}
+              >
+                Veure invitacions
+              </Button>
+            </>
+          )}
+          <Button 
+            variant="outlined"
+            onClick={() => setReportPdfOpen(true)}
+            startIcon={<Description />}
+            sx={actionBtnSX}
+          >
             Generar informe
           </Button>
           {user?.role === 'admin' && (
             <>
+              <Button
+                variant="outlined"
+                onClick={() => setSMTPTestOpen(true)}
+                startIcon={<Build />}
+                sx={actionBtnSX}
+              >
+                Test SMTP
+              </Button>
               <ExportDatabaseButton />
               <ImportDatabaseButton />
-              <Button 
-                variant="outlined" 
+              <Button
+                variant="outlined"
                 color="error"
                 onClick={() => setClearDbDialogOpen(true)}
+                startIcon={<DeleteForever />}
+                sx={actionBtnSX}
               >
                 Buidar BD
+              </Button>
+              <Button
+                variant="outlined"
+                color="info"
+                onClick={async () => {
+                  if (user?.uid) {
+                    await resetWhatsNew(user.uid);
+                    window.location.reload();
+                  }
+                }}
+                startIcon={<Celebration />}
+                sx={actionBtnSX}
+              >
+                Novetats
               </Button>
             </>
           )}
         </Box>
-      </Box>
-
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: user?.role === 'admin' ? '7fr 5fr' : '1fr' }, gap: 3 }}>
+      </Box>      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr', gap: 3 }}>
         <Box>
-          <Paper sx={{ p: 2 }}>
-            <Typography variant="h6" gutterBottom>
+          <Paper sx={{ p: { xs: 2, md: 2 } }}>
+            <Typography variant={isMobile ? "subtitle1" : "h6"} gutterBottom>
               Usuaris
             </Typography>
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Nom</TableCell>
-                    <TableCell>Email</TableCell>
-                    <TableCell>Rol</TableCell>
-                    <TableCell>Accions</TableCell>
-                    <TableCell>Revocar</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {users.map((u) => (
-                    <TableRow key={u.uid} hover>
-                      <TableCell>{u.displayName}</TableCell>
-                      <TableCell>{u.email}</TableCell>
-                      <TableCell>
-                        <Select
-                          value={pendingRoles[u.uid] ?? u.role}
-                          size="small"
-                          onChange={(e) => setPendingRoles((s) => ({ ...s, [u.uid]: e.target.value as string }))}
-                          disabled={user?.role !== 'admin' && (u.role === 'admin' || u.role === 'teacher')}
-                        >
-                          {availableRoles.map((role) => (
-                            <MenuItem key={role} value={role}>
-                              {roleNames[role]}
-                            </MenuItem>
-                          ))}
-                        </Select>
-                      </TableCell>
-                      <TableCell>
+            {isMobile ? (
+              <Stack spacing={2}>
+                {users.map((u) => (
+                  <Card key={u.uid}>
+                    <CardContent>
+                      <Stack spacing={1.5}>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                          {u.displayName}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {u.email}
+                        </Typography>
+                        <Box>
+                          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
+                            Rol:
+                          </Typography>
+                          <Select
+                            value={pendingRoles[u.uid] ?? u.role}
+                            size="small"
+                            fullWidth
+                            onChange={(e) => setPendingRoles((s) => ({ ...s, [u.uid]: e.target.value as string }))}
+                            disabled={user?.role !== 'admin' && u.role === 'admin'}
+                          >
+                            {availableRoles.map((role) => (
+                              <MenuItem key={role} value={role}>
+                                {roleNames[role]}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                        </Box>
+                      </Stack>
+                    </CardContent>
+                    <Divider />
+                    <CardActions sx={{ justifyContent: 'flex-end', px: 2 }}>
+                      <Button
+                        size="small"
+                        disabled={!!(updateRoleMutation as any).isLoading || (pendingRoles[u.uid] ?? u.role) === u.role}
+                        onClick={() => {
+                          const newRole = pendingRoles[u.uid] ?? u.role;
+                          if (newRole === u.role) return;
+                          setConfirmPayload({ uid: u.uid, name: u.displayName, oldRole: u.role, newRole });
+                          setConfirmOpen(true);
+                        }}
+                      >
+                        Desar
+                      </Button>
+                      {user?.role === 'admin' && (
                         <Button
                           size="small"
-                          disabled={!!(updateRoleMutation as any).isLoading || (pendingRoles[u.uid] ?? u.role) === u.role}
+                          color="error"
                           onClick={() => {
-                            const newRole = pendingRoles[u.uid] ?? u.role;
-                            if (newRole === u.role) return;
-                            setConfirmPayload({ uid: u.uid, name: u.displayName, oldRole: u.role, newRole });
-                            setConfirmOpen(true);
+                            setRevokePayload({ uid: u.uid, name: u.displayName });
+                            setRevokeOpen(true);
                           }}
                         >
-                          Desar
+                          Revocar
                         </Button>
-                      </TableCell>
-                      <TableCell>
-                        {user?.role === 'admin' || (user?.role === 'teacher' && !['admin', 'teacher'].includes(u.role)) ? (
+                      )}
+                    </CardActions>
+                  </Card>
+                ))}
+              </Stack>
+            ) : (
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Nom</TableCell>
+                      <TableCell>Email</TableCell>
+                      <TableCell>Rol</TableCell>
+                      <TableCell>Accions</TableCell>
+                      <TableCell>Revocar</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {users.map((u) => (
+                      <TableRow key={u.uid} hover>
+                        <TableCell>{u.displayName}</TableCell>
+                        <TableCell>{u.email}</TableCell>
+                        <TableCell>
+                          <Select
+                            value={pendingRoles[u.uid] ?? u.role}
+                            size="small"
+                            onChange={(e) => setPendingRoles((s) => ({ ...s, [u.uid]: e.target.value as string }))}
+                            disabled={user?.role !== 'admin' && u.role === 'admin'}
+                          >
+                            {availableRoles.map((role) => (
+                              <MenuItem key={role} value={role}>
+                                {roleNames[role]}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                        </TableCell>
+                        <TableCell>
                           <Button
                             size="small"
-                            color="error"
+                            disabled={!!(updateRoleMutation as any).isLoading || (pendingRoles[u.uid] ?? u.role) === u.role}
                             onClick={() => {
-                              setRevokePayload({ uid: u.uid, name: u.displayName });
-                              setRevokeOpen(true);
+                              const newRole = pendingRoles[u.uid] ?? u.role;
+                              if (newRole === u.role) return;
+                              setConfirmPayload({ uid: u.uid, name: u.displayName, oldRole: u.role, newRole });
+                              setConfirmOpen(true);
                             }}
                           >
-                            Revocar
+                            Desar
                           </Button>
-                        ) : null}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+                        </TableCell>
+                        <TableCell>
+                          {user?.role === 'admin' ? (
+                            <Button
+                              size="small"
+                              color="error"
+                              onClick={() => {
+                                setRevokePayload({ uid: u.uid, name: u.displayName });
+                                setRevokeOpen(true);
+                              }}
+                            >
+                              Revocar
+                            </Button>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
           </Paper>
         </Box>
 
         {user?.role === 'admin' && (
           <Box>
-            <Paper sx={{ p: 2 }}>
-              <Typography variant="h6" gutterBottom>
+            <Paper sx={{ p: { xs: 2, md: 2 } }}>
+              <Typography variant={isMobile ? "subtitle1" : "h6"} gutterBottom>
                 Accions administratives
               </Typography>
               {actionsQuery.isError ? (
@@ -431,10 +662,10 @@ export const AdminPage = () => {
               ) : (
                 <Stack spacing={1}>
                   {actions.map((a: any) => (
-                    <Paper 
-                      key={a.id} 
-                      sx={{ 
-                        p: 2, 
+                    <Paper
+                      key={a.id}
+                      sx={{
+                        p: 2,
                         mb: 1,
                         borderLeft: '4px solid',
                         borderColor: 'primary.main',
@@ -508,12 +739,21 @@ export const AdminPage = () => {
         </DialogActions>
       </Dialog>
 
-      <InviteUserDialog 
+      <InviteUserDialog
         open={inviteDialogOpen}
         onClose={() => setInviteDialogOpen(false)}
         onSuccess={() => {
           usersQuery.refetch();
           setNotification({ type: 'success', message: 'Usuari convidat correctament' });
+        }}
+      />
+
+      <BulkUserUploadDialog
+        open={bulkUploadOpen}
+        onClose={() => setBulkUploadOpen(false)}
+        onSuccess={() => {
+          invitedQuery.refetch();
+          setNotification({ type: 'success', message: 'Usuaris importats correctament' });
         }}
       />
 
@@ -562,6 +802,13 @@ export const AdminPage = () => {
           )}
         </DialogContent>
         <DialogActions>
+          <Button
+            onClick={handleSendReminders}
+            variant="contained"
+            disabled={reminderMutation.isPending || (invitedQuery.data ?? []).length === 0}
+          >
+            {reminderMutation.isPending ? 'Enviant recordatoris...' : 'Enviar recordatori'}
+          </Button>
           <Button onClick={() => setInvitedDialogOpen(false)}>Tancar</Button>
         </DialogActions>
       </Dialog>
@@ -599,7 +846,8 @@ export const AdminPage = () => {
         </DialogActions>
       </Dialog>
 
-  <ReportPdfDialog open={reportPdfOpen} onClose={() => setReportPdfOpen(false)} />
+      <ReportPdfDialog open={reportPdfOpen} onClose={() => setReportPdfOpen(false)} />
+      <SMTPTestDialog open={smtpTestOpen} onClose={() => setSMTPTestOpen(false)} />
     </Stack>
   );
 };

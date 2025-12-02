@@ -14,19 +14,20 @@ import {
 import './IncidentReportDialog.css';
 import { Close as CloseIcon, CloudUpload as CloudUploadIcon } from '@mui/icons-material';
 import { useAuth } from '../../auth/useAuth';
-import { collection, addDoc } from 'firebase/firestore';
-import { db } from '../../../app/firebase';
-import { uploadToDrive } from '../../../services/driveService';
+import { createIncident } from '../../../services/incidents';
 
 interface IncidentReportProps {
   open: boolean;
   onClose: () => void;
-  pcId: string;
-  pcTag: string;
+  pcId?: string;
+  pcTag?: string;
+  classroomId?: string;
+  classroomName?: string;
 }
 
-export const IncidentReportDialog = ({ open, onClose, pcId, pcTag }: IncidentReportProps) => {
+export const IncidentReportDialog = ({ open, onClose, pcId, pcTag, classroomId, classroomName }: IncidentReportProps) => {
   const { user } = useAuth();
+  const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -39,27 +40,28 @@ export const IncidentReportDialog = ({ open, onClose, pcId, pcTag }: IncidentRep
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!user || !selectedFile) return;
+    if (!user) return;
 
     setUploading(true);
     try {
-      // 1. Pujar la imagen a Google Drive usando nuestro servicio
-      const { fileUrl, fileId } = await uploadToDrive(selectedFile, pcId);
-
-      // 2. Crear la incidencia en la subcolección de incidencias del PC
-      await addDoc(collection(db, `pcs/${pcId}/incidents`), {
+      await createIncident({
+        title: title || `Incidència ${classroomName || pcTag}`,
         description,
-        imageUrl: fileUrl,
-        driveFileId: fileId,
-        createdBy: user.uid, // campo requerido por las reglas
-        createdAt: new Date(), // campo requerido por las reglas
+        pcId,
+        classroomId,
+        createdBy: user.uid,
         reportedByName: user.displayName,
         reportedByEmail: user.email,
         status: 'pending',
-        pcTag
-      });
+        priority: 'medium',
+        category: 'other',
+        type: 'error',
+        tags: [],
+        meToo: []
+      }, selectedFile || undefined);
 
       onClose();
+      setTitle('');
       setDescription('');
       setSelectedFile(null);
     } catch (error) {
@@ -72,7 +74,7 @@ export const IncidentReportDialog = ({ open, onClose, pcId, pcTag }: IncidentRep
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>
-        Reportar Incidencia - PC {pcTag}
+        Reportar Incidència - {classroomName || `PC ${pcTag}`}
         <IconButton
           aria-label="close"
           onClick={onClose}
@@ -85,6 +87,15 @@ export const IncidentReportDialog = ({ open, onClose, pcId, pcTag }: IncidentRep
         <DialogContent>
           <TextField
             autoFocus
+            required
+            fullWidth
+            label="Títol de la incidència"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            sx={{ mb: 2 }}
+            placeholder="Ex: Pantalla no encén, Teclat trencat..."
+          />
+          <TextField
             required
             fullWidth
             multiline
@@ -120,12 +131,12 @@ export const IncidentReportDialog = ({ open, onClose, pcId, pcTag }: IncidentRep
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose} disabled={uploading}>
-            CancelÂ·lar
+            Cancel·lar
           </Button>
           <Button
             type="submit"
             variant="contained"
-            disabled={uploading || !description.trim() || !selectedFile}
+            disabled={uploading || !description.trim() || !title.trim()}
             startIcon={uploading ? <CircularProgress size={20} /> : null}
           >
             {uploading ? 'Enviando...' : 'Enviar Incidencia'}
